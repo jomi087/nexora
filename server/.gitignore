@@ -47,8 +47,8 @@ lerna-debug.log*
 .env*
 
 # temp directory
-.temp
-.tmp
+.temp*
+.pending*
 
 # Runtime data
 pids
