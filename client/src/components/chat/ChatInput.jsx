@@ -1,4 +1,5 @@
-import { ArrowUp } from 'lucide-react';
+import { useRef } from 'react';
+import { ArrowUp, FileUp, Loader2 } from 'lucide-react';
 
 export default function ChatInput({
   input,
@@ -7,7 +8,17 @@ export default function ChatInput({
   maxHeight,
   onSubmit,
   disabled,
+  onUploadPdf,
+  uploadingPdf,
 }) {
+  const fileInputRef = useRef(null);
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    onUploadPdf?.(file);
+  };
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -40,6 +51,30 @@ export default function ChatInput({
           />
 
           <div className="flex items-center justify-end gap-2 px-2.5 pb-2.5 pt-1">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={handleFileChange}
+              className="hidden"
+              aria-hidden="true"
+            />
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={disabled || uploadingPdf}
+              aria-label="Upload PDF"
+              title="Upload PDF"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100"
+            >
+              {uploadingPdf ? (
+                <Loader2 size={17} strokeWidth={2} className="animate-spin" />
+              ) : (
+                <FileUp size={17} strokeWidth={2} />
+              )}
+            </button>
+
             <button
               type="submit"
               disabled={!canSend}

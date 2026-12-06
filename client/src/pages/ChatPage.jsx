@@ -22,6 +22,7 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [loadingReply, setLoadingReply] = useState(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
 
   const conversationIdRef = useRef(localStorage.getItem('conversationId'));
@@ -105,6 +106,34 @@ export default function ChatPage() {
       setLoadingReply(false);
     }
   };
+
+  const handleUploadPdf = useCallback(async (file) => {
+    const isPdf =
+      file.type === 'application/pdf' ||
+      file.name.toLowerCase().endsWith('.pdf');
+
+    if (!isPdf) {
+      toast.error('Only PDF files are supported.');
+      return;
+    }
+
+    setUploadingPdf(true);
+    try {
+      const data = await chatService.uploadDocument(file);
+      toast.success(
+        `Uploaded "${file.name}"${data?.totalChunks ? ` (${data.totalChunks} chunks)` : ''}`,
+      );
+    } catch (err) {
+      console.error('PDF upload error:', err);
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Could not upload PDF. Try again.',
+      );
+    } finally {
+      setUploadingPdf(false);
+    }
+  }, []);
 
   const startNewChat = useCallback(() => {
     conversationIdRef.current = null;
@@ -215,6 +244,8 @@ export default function ChatPage() {
         maxHeight={MAX_INPUT_HEIGHT}
         onSubmit={sendMessage}
         disabled={loadingReply}
+        onUploadPdf={handleUploadPdf}
+        uploadingPdf={uploadingPdf}
       />
 
       {/* Terms and Conditions Trigger */}
