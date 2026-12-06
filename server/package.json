@@ -10,21 +10,18 @@
     "build": "nest build",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    
     "start": "nest start",
     "start:dev": "cross-env NODE_ENV=development nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "cross-env NODE_ENV=production  node dist/main",
     "lint": "oxlint --type-aware src/ test/",
-
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-
     "migration:generate": "cross-env NODE_ENV=development typeorm-ts-node-esm migration:generate",
-    "migration:run": "cross-env NODE_ENV=development typeorm-ts-node-esm migration:run"
+    "migration:run": "cross-env NODE_ENV=development typeorm-ts-node-esm migration:run -d src/infrastructure/database/data-source.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

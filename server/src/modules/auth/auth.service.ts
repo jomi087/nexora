@@ -13,7 +13,7 @@ import { SignupDto } from './dto/signup.dto.js';
 import { SigninDto } from './dto/signin.dto.js';
 import type { AuthenticatedUser } from './interface/authenticated-user.interface.js';
 import { Repository } from 'typeorm';
-import { User } from '../../infrastructure/database/entities/user.entity.js';
+import { User, UserRole } from '../../infrastructure/database/entities/user.entity.js';
 import { InjectRepository } from '@nestjs/typeorm';
 
 export interface AuthResponse {
@@ -68,9 +68,9 @@ export class AuthService {
       password: hashedPassword,
     });
 
-    const { id, email } = savedUser;
+    const { id, email, role } = savedUser;
 
-    const token = this.generateToken(id, email);
+    const token = this.generateToken(id, email, role);
 
     return {
       email,
@@ -108,7 +108,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const token = this.generateToken(user.id, user.email);
+    const token = this.generateToken(user.id, user.email, user.role);
 
     return {
       email: user.email,
@@ -156,7 +156,7 @@ export class AuthService {
    * Helper to sign a JWT token.
    * Reads JWT secret from environment/config and refuses to sign if missing.
    */
-  private generateToken(userId: string, email: string): string {
+  private generateToken(userId: string, email: string, role: UserRole): string {
     const secret =
       this.configService.get<string>('JWT_SECRET') || process.env.JWT_SECRET;
 
@@ -167,7 +167,7 @@ export class AuthService {
       );
     }
 
-    return jwt.sign({ sub: userId, email }, secret, {
+    return jwt.sign({ sub: userId, email, role }, secret, {
       expiresIn: '24h',
     } as jwt.SignOptions);
   }

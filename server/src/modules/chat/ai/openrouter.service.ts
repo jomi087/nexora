@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   HttpException,
   Injectable,
   InternalServerErrorException,
@@ -14,6 +15,8 @@ import { ChatMessage, ConversationContext } from './chat-message.type.js';
 import { SUMMARIZATION_PROMPT } from './prompts/summarization-prompt.js';
 import { ChatMessages } from '@openrouter/sdk/models';
 import { McpClientService } from '../../mcp/mcp-client.service.js';
+import { z } from 'zod/v4';
+import { DocumentService } from '../../document/document.service.js';
 
 @Injectable()
 export class OpenRouterService {
@@ -22,14 +25,35 @@ export class OpenRouterService {
   private readonly defaultModel: string;
   private readonly apiKey: string;
   private readonly openRouter: OpenRouter;
-
   private readonly MAX_TOOL_ROUNDS = 5;
 
-  private readonly tools = []; // currently no manual tool
+  private readonly tools = [
+    {
+      type: 'function' as const,
+      function: {
+        name: 'search_documents',
+        description:
+          'Search uploaded PDF documents for information relevant to the user question. Use this tool when the user asks about information, policies, procedures, or facts that may be contained in uploaded documents. Do not use it for general conversation, greetings, or unrelated questions.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: {
+              type: 'string',
+              description:
+                'A focused search query describing the information to find in uploaded documents.',
+            },
+          },
+          required: ['query'],
+          additionalProperties: false,
+        },
+      },
+    },
+  ]; // currently no manual tool
 
   constructor(
     private readonly configService: ConfigService,
     private readonly mcpClientService: McpClientService,
+    private readonly documentService: DocumentService,
   ) {
     const model =
       this.configService.get<string>('OPENROUTER_MODEL') ||
@@ -129,7 +153,8 @@ export class OpenRouterService {
    */
   async generateReply_SDK(context: ConversationContext) {
     const targetModel = this.defaultModel;
-    const tools = await this.getOpenRouterTools();
+    const mcpTools = await this.getOpenRouterTools();
+    const tools = [...mcpTools, ...this.tools];
 
     this.logger.debug(
       `Generating reply with OpenRouterSDK using model: ${targetModel}`,
@@ -214,10 +239,39 @@ export class OpenRouterService {
 
             console.log('calling function', functionName);
 
-            let result = await this.mcpClientService.callTool(
-              functionName,
-              args,
-            );
+            let result: unknown;
+
+            switch (functionName) {
+              case 'search_documents': {
+                const SearchDocumentsSchema = z
+                  .object({
+                    query: z
+                      .string()
+                      .trim()
+                      .min(1, 'Search query cannot be empty'),
+                  })
+                  .strict();
+                const parsed = SearchDocumentsSchema.safeParse(args);
+
+                if (!parsed.success) {
+                  throw new BadRequestException('invalid tool arguments');
+                }
+
+                let output = await this.documentService.retrieveRelevantChunks(
+                  parsed.data.query,
+                  context.userId
+                );
+
+                result = output.length > 0 ? output : "couldn't find relevant information in the uploaded documents"
+                break;
+              }
+
+              default:
+                result = await this.mcpClientService.callTool(
+                  functionName,
+                  args,
+                );
+            }
 
             // Add successful tool result.
             contents.push({

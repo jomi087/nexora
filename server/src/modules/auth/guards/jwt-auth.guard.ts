@@ -43,7 +43,12 @@ export class JwtAuthGuard implements CanActivate {
       const decoded = jwt.verify(token, secret);
 
       // Make sure the decoded token contains the expected information
-      if (typeof decoded === 'string' || typeof decoded.sub !== 'string' || typeof decoded.email !== 'string') {
+      if (
+        typeof decoded === 'string' ||
+        typeof decoded.sub !== 'string' ||
+        typeof decoded.email !== 'string' ||
+        (decoded.role !== 'customer' && decoded.role !== 'admin')
+      ) {
         throw new UnauthorizedException('Invalid authentication token');
       }
 
@@ -51,6 +56,7 @@ export class JwtAuthGuard implements CanActivate {
       request.user = {
         sub: decoded.sub,
         email: decoded.email,
+        role: decoded.role,
       };
 
       return true;

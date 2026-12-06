@@ -21,6 +21,7 @@ import {
 } from '../../infrastructure/database/entities/message.entity.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ExistingConversation } from './types/conversation.types.js';
+import { DocumentService } from '../document/document.service.js';
 
 export type GenerateReplyResult = {
   format: string;
@@ -52,6 +53,8 @@ export class ChatService {
     private readonly dataSource: DataSource,
 
     private readonly openRouter: OpenRouterService,
+
+    private readonly documentService: DocumentService,
   ) {}
 
   /**

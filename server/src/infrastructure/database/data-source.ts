@@ -6,8 +6,9 @@ import { User } from './entities/user.entity.js';
 import { Conversation } from './entities/conversation.entity.js';
 import { Message } from './entities/message.entity.js';
 
-
 import { loadEnvFile } from 'node:process';
+import { Document } from './entities/document.entity.js';
+import { DocumentChunk } from './entities/document-chunk.entity.js';
 
 const nodeEnv = process.env.NODE_ENV;
 
@@ -16,7 +17,6 @@ if (!nodeEnv) {
 }
 
 loadEnvFile(`.env.${nodeEnv}`);
-
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 /*
@@ -46,7 +46,7 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
 export default new DataSource({
   type: 'postgres',
   url: process.env.DATABASE_URL,
-  entities: [User, Conversation, Message],
+  entities: [User, Conversation, Message, Document, DocumentChunk],
   migrations: [join(currentDir, 'migrations', '*{.ts,.js}')],
   synchronize: false,
 });

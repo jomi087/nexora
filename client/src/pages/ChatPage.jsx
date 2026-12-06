@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Sparkles } from 'lucide-react';
+import { FileText, Sparkles } from 'lucide-react';
 
 import Header from '../components/Header.jsx';
 import MessageItem from '../components/chat/MessageItem.jsx';
 import ChatInput from '../components/chat/ChatInput.jsx';
+import TermsDrawer from '../components/chat/TermsDrawer.jsx';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea.js';
 import { chatService } from '../services/chat.service.js';
 
@@ -21,6 +22,7 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [loadingReply, setLoadingReply] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
 
   const conversationIdRef = useRef(localStorage.getItem('conversationId'));
   const inputRef = useRef(null);
@@ -214,6 +216,20 @@ export default function ChatPage() {
         onSubmit={sendMessage}
         disabled={loadingReply}
       />
+
+      {/* Terms and Conditions Trigger */}
+      <button
+        type="button"
+        onClick={() => setTermsOpen(true)}
+        aria-label="Terms and Conditions"
+        title="Terms and Conditions"
+        className="fixed bottom-4 right-4 z-40 flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#131a22] text-slate-400 shadow-lg shadow-black/40 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-300 focus-visible:outline-2 focus-visible:outline-cyan-400"
+      >
+        <FileText size={15} strokeWidth={1.9} />
+      </button>
+
+      {/* Terms and Conditions Drawer */}
+      <TermsDrawer isOpen={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
   );
 }
