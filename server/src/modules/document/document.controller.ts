@@ -1,5 +1,9 @@
 import {
   Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
   Post,
   UploadedFile,
   UseInterceptors,
@@ -17,6 +21,21 @@ import type { AuthenticatedRequest } from '../auth/interface/authenticated-reque
 @Controller('documents')
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) {}
+
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  async getUserDocuments(@Req() req: AuthenticatedRequest) {
+    return this.documentService.getUserDocuments(req.user.sub);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  async deleteUserDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.documentService.deleteUserDocument(id, req.user.sub);
+  }
 
   @Post('upload')
   @Roles('customer')
@@ -49,11 +68,13 @@ export class DocumentController {
       throw new BadRequestException('PDF file is required');
     }
 
-    return this.documentService.processAndSaveDocument(
+    await this.documentService.processAndSaveDocument(
       file.originalname,
       file.mimetype,
       file.buffer,
       null, // Project-wide document
     );
+
+    return file.originalname
   }
 }

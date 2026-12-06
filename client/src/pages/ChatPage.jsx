@@ -6,6 +6,7 @@ import Header from '../components/Header.jsx';
 import MessageItem from '../components/chat/MessageItem.jsx';
 import ChatInput from '../components/chat/ChatInput.jsx';
 import TermsDrawer from '../components/chat/TermsDrawer.jsx';
+import UploadedDocumentsPanel from '../components/chat/UploadedDocumentsPanel.jsx';
 import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea.js';
 import { chatService } from '../services/chat.service.js';
 
@@ -23,6 +24,8 @@ export default function ChatPage() {
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [loadingReply, setLoadingReply] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [documents, setDocuments] = useState([]);
+  const [deletingDocId, setDeletingDocId] = useState(null);
   const [termsOpen, setTermsOpen] = useState(false);
 
   const conversationIdRef = useRef(localStorage.getItem('conversationId'));
@@ -50,6 +53,20 @@ export default function ChatPage() {
     };
 
     fetchConversation();
+  }, []);
+
+  // Load documents uploaded by the authenticated user
+  useEffect(() => {
+    const fetchDocuments = async () => {
+      try {
+        const docs = await chatService.getDocuments();
+        setDocuments(Array.isArray(docs) ? docs : []);
+      } catch (err) {
+        console.warn('Could not fetch uploaded documents:', err);
+      }
+    };
+
+    fetchDocuments();
   }, []);
 
   // Scroll to newest message
@@ -135,6 +152,23 @@ export default function ChatPage() {
     }
   }, []);
 
+  const handleDeleteDocument = useCallback(async (documentId) => {
+    setDeletingDocId(documentId);
+    try {
+      await chatService.deleteDocument(documentId);
+      setDocuments((prev) => prev.filter((doc) => doc.id !== documentId));
+    } catch (err) {
+      console.error('Document delete error:', err);
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Could not delete document. Try again.',
+      );
+    } finally {
+      setDeletingDocId(null);
+    }
+  }, []);
+
   const startNewChat = useCallback(() => {
     conversationIdRef.current = null;
     localStorage.removeItem('conversationId');
@@ -163,6 +197,13 @@ export default function ChatPage() {
 
       {/* Top bar */}
       <Header onNewChat={startNewChat} />
+
+      {/* User Uploaded Documents */}
+      <UploadedDocumentsPanel
+        documents={documents}
+        onDelete={handleDeleteDocument}
+        deletingId={deletingDocId}
+      />
 
       {/* Messages */}
       <div className="chat-messages relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

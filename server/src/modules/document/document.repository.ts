@@ -75,4 +75,53 @@ export class DocumentRepository {
       [vector, userId, limit],
     );
   }
+
+  async findUserDocuments(
+    userId: string,
+  ): Promise<{ id: string; filename: string }[]> {
+    return this.dataSource.query(
+      `
+      SELECT "id", "filename"
+      FROM "documents"
+      WHERE "userId" = $1::uuid
+      ORDER BY "createdAt" DESC
+      `,
+      [userId],
+    );
+  }
+
+  async deleteUserDocument(documentId: string, userId: string): Promise<boolean> {
+    return this.dataSource.transaction(async (manager) => {
+      const existing = await manager.query(
+        `
+        SELECT "id"
+        FROM "documents"
+        WHERE "id" = $1::uuid AND "userId" = $2::uuid
+        `,
+        [documentId, userId],
+      );
+
+      if (existing.length === 0) {
+        return false;
+      }
+
+      await manager.query(
+        `
+        DELETE FROM "document_chunks"
+        WHERE "documentId" = $1::uuid
+        `,
+        [documentId],
+      );
+
+      await manager.query(
+        `
+        DELETE FROM "documents"
+        WHERE "id" = $1::uuid AND "userId" = $2::uuid
+        `,
+        [documentId, userId],
+      );
+
+      return true;
+    });
+  }
 }

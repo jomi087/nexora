@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PdfExtractor } from './extractors/pdf.extractor.js';
 import { TextChunker } from './chunkers/text-chunker.js';
 import { GeminiEmbeddingService } from '../embedding/gemini-embedding.service.js';
@@ -71,5 +75,22 @@ export class DocumentService {
     // console.log('output', output);
 
     return output;
+  }
+
+  async getUserDocuments(userId: string) {
+    return this.documentRepository.findUserDocuments(userId);
+  }
+
+  async deleteUserDocument(documentId: string, userId: string) {
+    const deleted = await this.documentRepository.deleteUserDocument(
+      documentId,
+      userId,
+    );
+
+    if (!deleted) {
+      throw new NotFoundException('Document not found');
+    }
+
+    return { deleted: true, documentId };
   }
 }
