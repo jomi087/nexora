@@ -42,7 +42,9 @@ export class DocumentRepository {
       }
 
       return {
+        id: documentId,
         documentId,
+        filename: input.filename,
         totalChunks: input.chunks.length,
       };
     });

@@ -68,13 +68,11 @@ export class DocumentController {
       throw new BadRequestException('PDF file is required');
     }
 
-    await this.documentService.processAndSaveDocument(
+    return this.documentService.processAndSaveDocument(
       file.originalname,
       file.mimetype,
       file.buffer,
       null, // Project-wide document
     );
-
-    return file.originalname
   }
 }

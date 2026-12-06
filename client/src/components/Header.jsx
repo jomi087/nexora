@@ -47,7 +47,7 @@ function Header({
 
   return (
     <header
-      className="relative z-20 flex w-full shrink-0 items-center justify-between gap-3 border-b border-white/6
+      className="relative z-40 flex w-full shrink-0 items-center justify-between gap-3 border-b border-white/6
         bg-[#0b0f14]/60 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur sm:px-6"
     >
       {/* Brand and model status */}

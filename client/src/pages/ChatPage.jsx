@@ -137,6 +137,12 @@ export default function ChatPage() {
     setUploadingPdf(true);
     try {
       const data = await chatService.uploadDocument(file);
+      if (data?.id && data?.filename) {
+        setDocuments((prev) => [
+          { id: data.id, filename: data.filename },
+          ...prev,
+        ]);
+      }
       toast.success(
         `Uploaded "${file.name}"${data?.totalChunks ? ` (${data.totalChunks} chunks)` : ''}`,
       );
