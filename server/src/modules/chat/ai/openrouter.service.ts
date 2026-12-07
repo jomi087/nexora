@@ -17,6 +17,7 @@ import { ChatMessages } from '@openrouter/sdk/models';
 import { McpClientService } from '../../mcp/mcp-client.service.js';
 import { z } from 'zod/v4';
 import { DocumentService } from '../../document/document.service.js';
+import { AvailableDocument } from '../../document/types/availableDocument.types.js';
 
 @Injectable()
 export class OpenRouterService {
@@ -25,7 +26,7 @@ export class OpenRouterService {
   private readonly defaultModel: string;
   private readonly apiKey: string;
   private readonly openRouter: OpenRouter;
-  private readonly MAX_TOOL_ROUNDS = 5;
+  private readonly MAX_TOOL_ROUNDS = 10;
 
   private readonly tools = [
     {
@@ -33,14 +34,14 @@ export class OpenRouterService {
       function: {
         name: 'search_documents',
         description:
-          'Search uploaded PDF documents for information relevant to the user question. Use this tool when the user asks about information, policies, procedures, or facts that may be contained in uploaded documents. Do not use it for general conversation, greetings, or unrelated questions.',
+          'Search Nexora’s PDF knowledge base, which contains both (1) public/global documents available to all users (such as Nexora Terms and Conditions and platform policies) and (2) the authenticated user’s own private uploaded PDFs (such as resumes, work experience, personal project documentation, certificates, or any other user-uploaded PDF). Always call this tool when the user asks about Terms and Conditions, platform policies, their own background/experience/skills/projects/certificates, or any specific topic that may be in their uploaded documents—even if the user does not explicitly mention a PDF or uploaded file. Examples: "What are the Terms and Conditions?", "Can I share my account?", "What is my professional experience?", "Summarize my projects", "What skills are on my resume?", "What does my certificate say?". Do not use it for simple greetings or purely general-knowledge questions.',
         parameters: {
           type: 'object',
           properties: {
             query: {
               type: 'string',
               description:
-                'A focused search query describing the information to find in uploaded documents.',
+                'A focused search query describing the information to find in public or user-uploaded PDF documents.',
             },
           },
           required: ['query'],
@@ -48,7 +49,7 @@ export class OpenRouterService {
         },
       },
     },
-  ]; // currently no manual tool
+  ];
 
   constructor(
     private readonly configService: ConfigService,
@@ -80,14 +81,57 @@ export class OpenRouterService {
   }
 
   // Creates the system instruction sent to the AI model.
-  private getSystemInstruction(summary: string | null): string {
+  private getSystemInstruction(
+    summary: string | null,
+    availableDocuments: AvailableDocument[],
+  ): string {
     let instruction = NEXORA_SYSTEM_INSTRUCTION;
 
     if (summary) {
       instruction += `
         Previous conversation summary:
         ${summary}
-        Use this summary as additional context when answering the user.`;
+        Use this summary as additional context when answering the user.
+      `;
+    }
+
+    if (availableDocuments.length > 0) {
+      const publicDocuments = availableDocuments
+        .filter((doc) => doc.visibility === 'public')
+        .map((doc) => `- ${doc.filename}`)
+        .join('\n');
+
+      const privateDocuments = availableDocuments
+        .filter((doc) => doc.visibility === 'private')
+        .map((doc) => `- ${doc.filename}`)
+        .join('\n');
+
+      instruction += `
+
+        AVAILABLE DOCUMENTS
+
+        The following documents are available through the search_documents tool.
+
+        Public documents:
+        ${publicDocuments || '- None'}
+
+        Documents uploaded by the current user:
+        ${privateDocuments || '- None'}
+
+        DOCUMENT RETRIEVAL RULE:
+        When the user's question may be answered using any of these documents,
+        you should call search_documents before answering.
+
+        For personal questions about the user's name, experience, skills,
+        education, projects, qualifications, or certificates, check the user's
+        private documents.
+
+        For questions about platform rules, terms, policies, or conditions,
+        check the public documents.
+
+        Do not assume document contents from filenames. Always retrieve the
+        relevant information using search_documents before answering.
+      `;
     }
 
     return instruction;
@@ -151,7 +195,9 @@ export class OpenRouterService {
   /**
    * Generates reply with tool invocation loop.
    */
-  async generateReply_SDK(context: ConversationContext) {
+  async generateReply_SDK(
+    context: ConversationContext,
+  ) {
     const targetModel = this.defaultModel;
     const mcpTools = await this.getOpenRouterTools();
     const tools = [...mcpTools, ...this.tools];
@@ -163,7 +209,7 @@ export class OpenRouterService {
     const contents: ChatMessages[] = [
       {
         role: 'system',
-        content: this.getSystemInstruction(context.summary),
+        content: this.getSystemInstruction(context.summary, context.availableDocuments),
       },
       ...context.messages.map((message) => ({
         role: message.role,
@@ -259,10 +305,13 @@ export class OpenRouterService {
 
                 let output = await this.documentService.retrieveRelevantChunks(
                   parsed.data.query,
-                  context.userId
+                  context.userId,
                 );
 
-                result = output.length > 0 ? output : "couldn't find relevant information in the uploaded documents"
+                result =
+                  output.length > 0
+                    ? output
+                    : "couldn't find relevant information in the uploaded documents";
                 break;
               }
 

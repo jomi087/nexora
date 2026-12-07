@@ -272,16 +272,17 @@ export class ChatService {
     const conversationId = sendMessageDto.conversationId!;
 
     // Retrieve the conversation history and summarize older messages if necessary.
-    const conversationContext = await this.getConversationHistory(
-      sendMessageDto,
-      user,
-    );
+    const [conversationContext, availableDocuments] = await Promise.all([
+      this.getConversationHistory(sendMessageDto, user),
+      this.documentService.getAvailableDocumentNames(user.sub),
+    ]);
 
     // Generate a standard text response for all other detected intents.
     const result = await this.openRouter.generateReply_SDK({
       ...conversationContext,
       userId: user.sub,
       conversationId,
+      availableDocuments,
     });
 
     // Persist the generated assistant response in the conversation history.

@@ -12,7 +12,7 @@ export default function UploadedDocumentsPanel({
   return (
     <aside
       aria-label="Uploaded documents"
-      className="fixed right-4 top-20 z-30 w-56 rounded-xl border border-white/10 bg-[#131a22]/95 p-2.5 shadow-xl shadow-black/40 backdrop-blur"
+      className="fixed right-4 top-20 z-30 w-72 rounded-xl border border-white/10 bg-[#131a22]/95 p-2.5 shadow-xl shadow-black/40 backdrop-blur"
     >
       <p className="mb-2 px-1 text-[11px] font-medium uppercase tracking-wider text-slate-400">
         Uploaded PDFs

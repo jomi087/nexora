@@ -1,3 +1,5 @@
+import { AvailableDocument } from "../../document/types/availableDocument.types.js";
+
 export type ChatRole = 'user' | 'assistant';
 
 export interface ChatMessage {
@@ -10,4 +12,5 @@ export interface ConversationContext {
   messages: ChatMessage[];
   userId: string;
   conversationId?: string;
+  availableDocuments: AvailableDocument[];
 }

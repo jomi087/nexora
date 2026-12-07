@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
+import { Document } from '../../infrastructure/database/entities/document.entity.js';
+import { AvailableDocument } from './types/availableDocument.types.js';
 
 interface SaveDocumentInput {
   userId: string | null;
@@ -13,8 +16,12 @@ interface SaveDocumentInput {
 
 @Injectable()
 export class DocumentRepository {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
 
+    @InjectRepository(Document)
+    private readonly documentRepository: Repository<Document>,
+  ) {}
   async saveDocument(input: SaveDocumentInput) {
     return this.dataSource.transaction(async (manager) => {
       const documentResult = await manager.query(
@@ -50,7 +57,7 @@ export class DocumentRepository {
     });
   }
 
-  async searchSimilarChunks(embedding: number[], userId: string, limit = 5) {
+  async searchSimilarChunks(embedding: number[], userId: string, limit = 10) {
     const vector = `[${embedding.join(',')}]`;
 
     return this.dataSource.query(
@@ -81,49 +88,52 @@ export class DocumentRepository {
   async findUserDocuments(
     userId: string,
   ): Promise<{ id: string; filename: string }[]> {
-    return this.dataSource.query(
-      `
-      SELECT "id", "filename"
-      FROM "documents"
-      WHERE "userId" = $1::uuid
-      ORDER BY "createdAt" DESC
-      `,
-      [userId],
-    );
+    return this.documentRepository.find({
+      where: {
+        userId,
+      },
+      select: {
+        id: true,
+        filename: true,
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+    });
   }
 
-  async deleteUserDocument(documentId: string, userId: string): Promise<boolean> {
+  async deleteUserDocument(
+    documentId: string,
+    userId: string,
+  ): Promise<boolean> {
     return this.dataSource.transaction(async (manager) => {
-      const existing = await manager.query(
-        `
-        SELECT "id"
-        FROM "documents"
-        WHERE "id" = $1::uuid AND "userId" = $2::uuid
-        `,
-        [documentId, userId],
-      );
+      const repository = manager.getRepository(Document);
 
-      if (existing.length === 0) {
-        return false;
-      }
+      const result = await repository.delete({
+        id: documentId,
+        userId,
+      });
 
-      await manager.query(
-        `
-        DELETE FROM "document_chunks"
-        WHERE "documentId" = $1::uuid
-        `,
-        [documentId],
-      );
-
-      await manager.query(
-        `
-        DELETE FROM "documents"
-        WHERE "id" = $1::uuid AND "userId" = $2::uuid
-        `,
-        [documentId, userId],
-      );
-
-      return true;
+      return (result.affected ?? 0) > 0;
     });
+  }
+
+  async findAvailableDocumentNames(userId: string): Promise<AvailableDocument[]> {
+    const documents = await this.documentRepository.find({
+      where: [{ userId }, { userId: IsNull() }],
+      select: {
+        filename: true,
+        userId: true,
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+      take: 30,
+    });
+
+    return documents.map((document) => ({
+      filename: document.filename,
+      visibility: document.userId === null ? 'public' : 'private',
+    }));
   }
 }

@@ -13,9 +13,10 @@ import { chatService } from '../services/chat.service.js';
 const MAX_INPUT_HEIGHT = 140;
 
 const SUGGESTIONS = [
-  'Help me organize my day',
-  'Explain a concept in simple words',
-  'Find useful information about a topic',
+  'What’s the weather today?',
+  'What time is it in Canada?',
+  'When is Barcelona’s next match?',
+  'What are the latest technology trends?',
 ];
 
 export default function ChatPage() {
@@ -144,7 +145,7 @@ export default function ChatPage() {
         ]);
       }
       toast.success(
-        `Uploaded "${file.name}"${data?.totalChunks ? ` (${data.totalChunks} chunks)` : ''}`,
+        `Uploaded ${file.name}}`,
       );
     } catch (err) {
       console.error('PDF upload error:', err);

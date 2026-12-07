@@ -93,4 +93,9 @@ export class DocumentService {
 
     return { deleted: true, documentId };
   }
+
+  
+  async getAvailableDocumentNames(userId: string) {
+    return this.documentRepository.findAvailableDocumentNames(userId);
+  }
 }
