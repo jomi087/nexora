@@ -10,7 +10,6 @@ import * as z from "zod/v4"
 
 import { webSearchService } from "./tools/web-search.tool.js"
 
-
 // Create the MCP server and register its tools.
 function createServer() {
   const server = new McpServer({
@@ -63,7 +62,8 @@ function createServer() {
 
 // Create Express application.
 const app = createMcpExpressApp({
-  host: "127.0.0.1",
+  host: "0.0.0.0",
+  allowedHosts: ["nexora-websearch-mcp-server.onrender.com"],
 })
 
 // MCP endpoint using Streamable HTTP.
@@ -80,7 +80,7 @@ app.all("/mcp", async (req: Request, res: Response) => {
   })
 
   try {
-    //The server is the mcp server , MCP server gets connected to the HTTP transport, 
+    //The server is the mcp server , MCP server gets connected to the HTTP transport,
     // allowing it to receive and respond to MCP protocol messages through that transport.
     // comparing with date-time in that serveStdio() handles the transport setup for you.
     await server.connect(transport)
@@ -88,7 +88,6 @@ app.all("/mcp", async (req: Request, res: Response) => {
     //Now that the server and transport are connected,
     // we need to process the actual incoming HTTP request. -> handleRequest()
     await transport.handleRequest(req, res, req.body)
-
   } catch (error) {
     console.error("MCP request error:", error)
 

@@ -1,4 +1,3 @@
-
 import "dotenv/config"
 
 import { McpServer } from "@modelcontextprotocol/server"
@@ -10,7 +9,6 @@ import type { Request, Response } from "express"
 import * as z from "zod/v4"
 
 import { dateTimeService } from "./tools/datetime.tool.js"
-
 
 // Create the MCP server and register its tools.
 function createServer() {
@@ -63,12 +61,11 @@ function createServer() {
   return server
 }
 
-
 // Create Express application.
 const app = createMcpExpressApp({
-  host: "127.0.0.1",
+  host: "0.0.0.0",
+  allowedHosts: ["nexora-datetime-mcp-server.onrender.com"],
 })
-
 
 // MCP endpoint using Streamable HTTP.
 app.all("/mcp", async (req: Request, res: Response) => {
@@ -89,7 +86,6 @@ app.all("/mcp", async (req: Request, res: Response) => {
 
     // Handle incoming MCP HTTP requests.
     await transport.handleRequest(req, res, req.body)
-
   } catch (error) {
     console.error("MCP request error:", error)
 
@@ -101,12 +97,9 @@ app.all("/mcp", async (req: Request, res: Response) => {
   }
 })
 
-
 // Start HTTP server.
 const PORT = Number(process.env.PORT) || 3001
 
 app.listen(PORT, () => {
-  console.log(
-    `DateTime MCP Server running at http://localhost:${PORT}/mcp`,
-  )
+  console.log(`DateTime MCP Server running at http://localhost:${PORT}/mcp`)
 })
