@@ -48,8 +48,13 @@ export class McpClientService implements OnModuleInit, OnModuleDestroy {
       this.configService.getOrThrow<string>('DATETIME_MCP_URL'),
     );
 
+    console.log(
+      '[ENV CHECK] WEB_SEARCH_MCP_URL:',
+      process.env.WEB_SEARCH_MCP_URL ? 'FOUND' : 'MISSING',
+    );
+
     this.webSearch_mcp_url = new URL(
-      this.configService.getOrThrow<string>('WEB-SEARCH_MCP_URL'),
+      this.configService.getOrThrow<string>('WEB_SEARCH_MCP_URL'),
     );
   }
 
