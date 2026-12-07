@@ -66,6 +66,14 @@ const app = createMcpExpressApp({
   allowedHosts: ["nexora-websearch-mcp-server.onrender.com"],
 })
 
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    status: "ok",
+    message: "Web Search MCP Server is running",
+    endpoint: "/mcp",
+  })
+})
+
 // MCP endpoint using Streamable HTTP.
 app.all("/mcp", async (req: Request, res: Response) => {
   const server = createServer()
