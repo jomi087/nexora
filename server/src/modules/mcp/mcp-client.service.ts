@@ -1,7 +1,6 @@
 import {
   Injectable,
   Logger,
-  NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
@@ -46,11 +45,6 @@ export class McpClientService implements OnModuleInit, OnModuleDestroy {
 
     this.dateTime_mcp_url = new URL(
       this.configService.getOrThrow<string>('DATETIME_MCP_URL'),
-    );
-
-    console.log(
-      '[ENV CHECK] WEB_SEARCH_MCP_URL:',
-      process.env.WEB_SEARCH_MCP_URL ? 'FOUND' : 'MISSING',
     );
 
     this.webSearch_mcp_url = new URL(

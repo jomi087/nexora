@@ -1,4 +1,4 @@
-import "dotenv/config"
+import "./config/env.js"
 
 import { McpServer } from "@modelcontextprotocol/server"
 import { createMcpExpressApp } from "@modelcontextprotocol/express"
@@ -62,8 +62,8 @@ function createServer() {
 
 // Create Express application.
 const app = createMcpExpressApp({
-  host: "0.0.0.0",
-  allowedHosts: ["nexora-websearch-mcp-server.onrender.com"],
+  host: process.env.MCP_HOST || "0.0.0.0 ",
+  allowedHosts: process.env.MCP_ALLOWED_HOSTS?.split(",") || [],
 })
 
 app.get("/", (_req, res) => {
@@ -110,6 +110,6 @@ app.all("/mcp", async (req: Request, res: Response) => {
 // Start HTTP server.
 const PORT = Number(process.env.PORT) || 3002
 
-app.listen(PORT, () => {
-  console.log(`Web Search MCP Server running at http://localhost:${PORT}/mcp`)
+app.listen(PORT, HOST, () => {
+  console.log(`Web Search MCP Server running at PORT ${PORT}`)
 })

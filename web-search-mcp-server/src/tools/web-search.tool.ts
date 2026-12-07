@@ -1,3 +1,7 @@
+const DEFAULT_SEARCH_COUNT = Number(process.env.BRAVE_DEFAULT_COUNT) || 10
+const DEFAULT_SEARCH_COUNTRY = process.env.BRAVE_DEFAULT_COUNTRY || "IN"
+const DEFAULT_SEARCH_LANG = process.env.BRAVE_DEFAULT_LANG || "en"
+
 interface BraveSearchResult {
   url: string
   title: string
@@ -51,9 +55,9 @@ class WebSearchService {
       },
       body: JSON.stringify({
         q: options.query,
-        count: options.count ?? 10,
-        country: options.country ?? "IN",
-        search_lang: options.search_lang ?? "en",
+        count: options.count ?? DEFAULT_SEARCH_COUNT,
+        country: options.country ?? DEFAULT_SEARCH_COUNTRY,
+        search_lang: options.search_lang ?? DEFAULT_SEARCH_LANG,
         freshness: options.freshness,
       }),
     })
