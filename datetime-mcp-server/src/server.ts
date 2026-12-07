@@ -1,6 +1,5 @@
 import "./config/env.js"
 
-
 import { McpServer } from "@modelcontextprotocol/server"
 import { createMcpExpressApp } from "@modelcontextprotocol/express"
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node"
@@ -63,10 +62,12 @@ function createServer() {
 }
 
 // Create Express application.
+const HOST = process.env.MCP_HOST || "0.0.0.0 "
+
 const app = createMcpExpressApp({
-  host: process.env.MCP_HOST || "0.0.0.0 ",
+  host: HOST,
   allowedHosts: process.env.MCP_ALLOWED_HOSTS?.split(",") || [],
-});
+})
 
 app.get("/", (_req, res) => {
   res.status(200).json({
@@ -109,6 +110,6 @@ app.all("/mcp", async (req: Request, res: Response) => {
 // Start HTTP server.
 const PORT = Number(process.env.PORT) || 3001
 
-app.listen(PORT,'0.0.0.0', () => {
+app.listen(PORT, HOST, () => {
   console.log(`DateTime MCP Server running at PORT ${PORT}`)
 })

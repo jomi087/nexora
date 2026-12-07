@@ -61,8 +61,10 @@ function createServer() {
 }
 
 // Create Express application.
+const HOST = process.env.MCP_HOST || "0.0.0.0 "
+
 const app = createMcpExpressApp({
-  host: process.env.MCP_HOST || "0.0.0.0 ",
+  host: HOST,
   allowedHosts: process.env.MCP_ALLOWED_HOSTS?.split(",") || [],
 })
 
