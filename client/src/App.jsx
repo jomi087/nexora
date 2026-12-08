@@ -1,13 +1,19 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 
 import AuthPage from './pages/AuthPage.jsx';
 import ChatPage from './pages/ChatPage.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
+import UnprotectedRoute from './components/UnprotectedRoute.jsx';
 
 const router = createBrowserRouter([
   {
-    path: '/auth',
-    element: <AuthPage />,
+    element: <UnprotectedRoute />,
+    children: [
+      {
+        path: '/auth',
+        element: <AuthPage />,
+      },
+    ],
   },
   {
     element: <ProtectedRoute />,
@@ -17,6 +23,10 @@ const router = createBrowserRouter([
         element: <ChatPage />,
       },
     ],
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" replace />,
   },
 ]);
 
