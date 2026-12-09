@@ -26,15 +26,15 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
  * Example:
  *
  * Before fileURLToPath():
- * file:///C:/Nexora/server/src/infrastructure/database/data-source.ts
+ * file:///C:/PersonalAI/server/src/infrastructure/database/data-source.ts
  *
  * After fileURLToPath():
- * C:\Nexora\server\src\infrastructure\database\data-source.ts
+ * C:\PersonalAI\server\src\infrastructure\database\data-source.ts
  *
  * dirname() extracts the directory path from the file path.
  *
  * Example:
- * C:\Nexora\server\src\infrastructure\database
+ * C:\PersonalAI\server\src\infrastructure\database
  *
  * In short:
  * dirname(fileURLToPath(import.meta.url))

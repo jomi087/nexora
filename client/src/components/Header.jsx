@@ -58,7 +58,7 @@ function Header({
 
         <div className="min-w-0 leading-tight">
           <p className="truncate font-serif text-lg font-semibold text-slate-50">
-            Nexora
+            PersonalAI
           </p>
         </div>
       </div>

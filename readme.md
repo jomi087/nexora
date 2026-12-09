@@ -1,8 +1,8 @@
-*# Nexora – AI Personal Assistant*
+*# PersonalAI – AI Personal Assistant*
 
 
 
-*Nexora is a full-stack AI chat application where an LLM can call external tools through MCP (Model Context Protocol) HTTP servers — an AI assistant that isn't limited to its training data, but can look up the current date/time, search the web, fetch docs, weather, or jobs via connected MCP servers.*
+*PersonalAI is a full-stack AI chat application where an LLM can call external tools through MCP (Model Context Protocol) HTTP servers — an AI assistant that isn't limited to its training data, but can look up the current date/time, search the web, fetch docs, weather, or jobs via connected MCP servers.*
 
 
 

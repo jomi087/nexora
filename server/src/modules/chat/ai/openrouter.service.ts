@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NEXORA_SYSTEM_INSTRUCTION } from './prompts/system-instruction.js';
+import { PERSONAL_AI_SYSTEM_INSTRUCTION } from './prompts/system-instruction.js';
 
 // sdk
 import { OpenRouter } from '@openrouter/sdk';
@@ -34,7 +34,7 @@ export class OpenRouterService {
       function: {
         name: 'search_documents',
         description:
-          'Search Nexora’s PDF knowledge base, which contains both (1) public/global documents available to all users (such as Nexora Terms and Conditions and platform policies) and (2) the authenticated user’s own private uploaded PDFs (such as resumes, work experience, personal project documentation, certificates, or any other user-uploaded PDF). Always call this tool when the user asks about Terms and Conditions, platform policies, their own background/experience/skills/projects/certificates, or any specific topic that may be in their uploaded documents—even if the user does not explicitly mention a PDF or uploaded file. Examples: "What are the Terms and Conditions?", "Can I share my account?", "What is my professional experience?", "Summarize my projects", "What skills are on my resume?", "What does my certificate say?". Do not use it for simple greetings or purely general-knowledge questions.',
+          'Search PersonalAI’s PDF knowledge base, which contains both (1) public/global documents available to all users (such as PersonalAI Terms and Conditions and platform policies) and (2) the authenticated user’s own private uploaded PDFs (such as resumes, work experience, personal project documentation, certificates, or any other user-uploaded PDF). Always call this tool when the user asks about Terms and Conditions, platform policies, their own background/experience/skills/projects/certificates, or any specific topic that may be in their uploaded documents—even if the user does not explicitly mention a PDF or uploaded file. Returns excerpts grouped by document filename in reading order. Do not use it for simple greetings or purely general-knowledge questions.',
         parameters: {
           type: 'object',
           properties: {
@@ -42,6 +42,25 @@ export class OpenRouterService {
               type: 'string',
               description:
                 'A focused search query describing the information to find in public or user-uploaded PDF documents.',
+            },
+            scope: {
+              type: 'string',
+              enum: ['all', 'private', 'public'],
+              description:
+                'Optional visibility filter: "private" for user-uploaded PDFs (resume, projects, certificates), "public" for platform policies/terms, or "all" (default).',
+            },
+            filenames: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'Optional list of exact document filenames from AVAILABLE DOCUMENTS to restrict the search to specific PDFs.',
+            },
+            limit: {
+              type: 'integer',
+              minimum: 1,
+              maximum: 15,
+              description:
+                'Optional maximum number of excerpts to retrieve (default 8, max 15).',
             },
           },
           required: ['query'],
@@ -85,7 +104,7 @@ export class OpenRouterService {
     summary: string | null,
     availableDocuments: AvailableDocument[],
   ): string {
-    let instruction = NEXORA_SYSTEM_INSTRUCTION;
+    let instruction = PERSONAL_AI_SYSTEM_INSTRUCTION;
 
     if (summary) {
       instruction += `
@@ -120,14 +139,14 @@ export class OpenRouterService {
 
         DOCUMENT RETRIEVAL RULE:
         When the user's question may be answered using any of these documents,
-        you should call search_documents before answering.
+        call search_documents before answering. Use scope="private" for personal
+        documents (resumes, projects, certificates), scope="public" for platform
+        policies/terms, and filenames when targeting specific PDFs.
 
-        For personal questions about the user's name, experience, skills,
-        education, projects, qualifications, or certificates, check the user's
-        private documents.
-
-        For questions about platform rules, terms, policies, or conditions,
-        check the public documents.
+        When relevant information spans multiple documents (for example, a resume
+        and project documentation), retrieve from the relevant sources, connect the
+        facts into one coherent, concise explanation, and never fabricate details
+        that are not present in the retrieved excerpts.
 
         Do not assume document contents from filenames. Always retrieve the
         relevant information using search_documents before answering.
@@ -163,6 +182,7 @@ export class OpenRouterService {
               content: prompt,
             },
           ],
+          temperature: 0.2,
           stream: false,
         },
       });
@@ -228,6 +248,7 @@ export class OpenRouterService {
             messages: contents,
             tools: tools.length > 0 ? tools : undefined,
             toolChoice: tools.length > 0 ? 'auto' : undefined,
+            temperature: 0.2,
             stream: false,
           },
         });
@@ -295,6 +316,12 @@ export class OpenRouterService {
                       .string()
                       .trim()
                       .min(1, 'Search query cannot be empty'),
+                    scope: z.enum(['all', 'private', 'public']).optional(),
+                    filenames: z
+                      .array(z.string().trim().min(1))
+                      .max(10)
+                      .optional(),
+                    limit: z.number().int().min(1).max(15).optional(),
                   })
                   .strict();
                 const parsed = SearchDocumentsSchema.safeParse(args);
@@ -303,9 +330,14 @@ export class OpenRouterService {
                   throw new BadRequestException('invalid tool arguments');
                 }
 
-                let output = await this.documentService.retrieveRelevantChunks(
+                const output = await this.documentService.retrieveRelevantChunks(
                   parsed.data.query,
                   context.userId,
+                  {
+                    scope: parsed.data.scope,
+                    filenames: parsed.data.filenames,
+                    limit: parsed.data.limit,
+                  },
                 );
 
                 result =

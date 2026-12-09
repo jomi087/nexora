@@ -82,7 +82,7 @@ export class McpClientService implements OnModuleInit, OnModuleDestroy {
     headers?: Record<string, string>,
   ): Promise<void> {
     const client = new Client({
-      name: `nexora-${serverId}`,
+      name: `personalai-${serverId}`,
       version: '1.0.0',
     });
 

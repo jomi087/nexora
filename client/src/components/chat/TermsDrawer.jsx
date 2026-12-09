@@ -152,7 +152,7 @@ export default function TermsDrawer({ isOpen, onClose }) {
                 Terms &amp; Conditions
               </h2>
               <p className="truncate text-[11px] text-slate-400">
-                Nexora AI Legal Document{numPages > 0 ? ` · ${numPages} pages` : ''}
+                PersonalAI Legal Document{numPages > 0 ? ` · ${numPages} pages` : ''}
               </p>
             </div>
           </div>

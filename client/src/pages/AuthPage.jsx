@@ -5,7 +5,7 @@ import { Mail, Lock, Eye, EyeOff, Loader2, Zap } from 'lucide-react';
 import { authService } from '../services/auth.service.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const AUTO_EMAIL = 'dummy1@gmail.com';
+const AUTO_EMAIL = 'jomijoseph087@gmail.com';
 const AUTO_PASSWORD = '1111111111';
 
 const inputClass =

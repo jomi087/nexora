@@ -44,7 +44,7 @@ export default function ChatInput({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Message Nexora..."
+            placeholder="Message PersonalAI..."
             aria-label="Message"
             style={{ maxHeight }}
             className="block w-full resize-none overflow-x-hidden border-0 bg-transparent px-4 pb-1 pt-3.5 text-sm text-slate-100 outline-none placeholder:text-slate-500"

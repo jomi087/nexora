@@ -193,7 +193,7 @@ export default function ChatPage() {
 
   return (
     <div
-      aria-label="Nexora AI assistant chat"
+      aria-label="PersonalAI assistant chat"
       className="fixed inset-0 z-50 flex h-screen w-screen flex-col overflow-hidden bg-[#0b0f14] text-slate-200"
     >
       {/* Header glow */}
