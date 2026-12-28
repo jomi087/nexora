@@ -13,7 +13,10 @@ import { SignupDto } from './dto/signup.dto.js';
 import { SigninDto } from './dto/signin.dto.js';
 import type { AuthenticatedUser } from './interface/authenticated-user.interface.js';
 import { Repository } from 'typeorm';
-import { User, UserRole } from '../../infrastructure/database/entities/user.entity.js';
+import {
+  User,
+  UserRole,
+} from '../../infrastructure/database/entities/user.entity.js';
 import { InjectRepository } from '@nestjs/typeorm';
 
 export interface AuthResponse {

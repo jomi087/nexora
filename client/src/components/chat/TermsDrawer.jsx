@@ -5,7 +5,7 @@ import termsPdfUrl from '../../../../server/src/upload/Nexora_AI_Sample_Terms_an
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
-  import.meta.url,
+  import.meta.url
 ).href;
 
 function PdfPageCanvas({ pdfDoc, pageNumber, scale }) {
@@ -104,7 +104,7 @@ export default function TermsDrawer({ isOpen, onClose }) {
           setError(
             err?.message
               ? `Unable to load the Terms and Conditions PDF (${err.message}).`
-              : 'Unable to load the Terms and Conditions PDF.',
+              : 'Unable to load the Terms and Conditions PDF.'
           );
         }
       } finally {
@@ -152,7 +152,8 @@ export default function TermsDrawer({ isOpen, onClose }) {
                 Terms &amp; Conditions
               </h2>
               <p className="truncate text-[11px] text-slate-400">
-                Nexora AI Legal Document{numPages > 0 ? ` · ${numPages} pages` : ''}
+                Nexora AI Legal Document
+                {numPages > 0 ? ` · ${numPages} pages` : ''}
               </p>
             </div>
           </div>
@@ -161,7 +162,9 @@ export default function TermsDrawer({ isOpen, onClose }) {
             <div className="hidden items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-1.5 py-1 sm:flex">
               <button
                 type="button"
-                onClick={() => setScale((s) => Math.max(0.75, +(s - 0.15).toFixed(2)))}
+                onClick={() =>
+                  setScale((s) => Math.max(0.75, +(s - 0.15).toFixed(2)))
+                }
                 aria-label="Zoom out"
                 className="flex h-6 w-6 items-center justify-center rounded text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
               >
@@ -172,7 +175,9 @@ export default function TermsDrawer({ isOpen, onClose }) {
               </span>
               <button
                 type="button"
-                onClick={() => setScale((s) => Math.min(2, +(s + 0.15).toFixed(2)))}
+                onClick={() =>
+                  setScale((s) => Math.min(2, +(s + 0.15).toFixed(2)))
+                }
                 aria-label="Zoom in"
                 className="flex h-6 w-6 items-center justify-center rounded text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
               >

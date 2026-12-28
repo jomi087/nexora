@@ -11,6 +11,7 @@ import { useAutoResizeTextarea } from '../hooks/useAutoResizeTextarea.js';
 import { chatService } from '../services/chat.service.js';
 
 const MAX_INPUT_HEIGHT = 140;
+const MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 const SUGGESTIONS = [
   'What’s the weather today?',
@@ -24,12 +25,15 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [loadingReply, setLoadingReply] = useState(false);
+  const [streamStatus, setStreamStatus] = useState(null);
+  const [hasStreamedText, setHasStreamedText] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [documents, setDocuments] = useState([]);
   const [deletingDocId, setDeletingDocId] = useState(null);
   const [termsOpen, setTermsOpen] = useState(false);
 
   const conversationIdRef = useRef(localStorage.getItem('conversationId'));
+  const streamAbortRef = useRef(null);
   const inputRef = useRef(null);
   const messagesEndRef = useRef(null);
 
@@ -70,6 +74,13 @@ export default function ChatPage() {
     fetchDocuments();
   }, []);
 
+  // Abort any in-flight SSE stream on unmount
+  useEffect(() => {
+    return () => {
+      streamAbortRef.current?.abort();
+    };
+  }, []);
+
   // Scroll to newest message
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -77,7 +88,7 @@ export default function ChatPage() {
     });
   }, [messages, loadingReply]);
 
-  // Send message
+  // Send message with SSE streaming
   const sendMessage = async () => {
     const message = input.trim();
     if (!message || loadingReply) return;
@@ -89,39 +100,100 @@ export default function ChatPage() {
 
     setInput('');
     setLoadingReply(true);
+    setStreamStatus(null);
+    setHasStreamedText(false);
+
+    const abortController = new AbortController();
+    streamAbortRef.current = abortController;
 
     try {
-      const data = await chatService.sendMessage({
-        message,
-        ...(conversationIdRef.current && {
-          conversationId: conversationIdRef.current,
-        }),
-      });
-
-      if (!data.conversationId) {
-        throw new Error('Invalid response from server.');
-      }
-
-      conversationIdRef.current = data.conversationId;
-      localStorage.setItem('conversationId', data.conversationId);
-
-      setMessages((prev) => [
-        ...prev,
+      await chatService.sendMessageStream(
         {
-          role: 'assistant',
-          content: data.content,
-          type: data.format,
+          message,
+          ...(conversationIdRef.current && {
+            conversationId: conversationIdRef.current,
+          }),
         },
-      ]);
-    } catch (err) {
-      console.error('Chat error:', err);
-      toast.error(
-        err?.response?.data?.message ||
-          err?.message ||
-          'Could not send your message. Try again.'
+        {
+          signal: abortController.signal,
+          onMeta: (meta) => {
+            if (meta?.conversationId) {
+              conversationIdRef.current = meta.conversationId;
+              localStorage.setItem('conversationId', meta.conversationId);
+            }
+          },
+          onStatus: (payload) => {
+            if (payload?.status) {
+              setStreamStatus(payload.status);
+            }
+          },
+          onDelta: (payload) => {
+            const text = payload?.text;
+            if (!text) return;
+
+            setStreamStatus(null);
+            setHasStreamedText(true);
+
+            setMessages((prev) => {
+              const last = prev[prev.length - 1];
+              if (!last || last.role !== 'assistant') {
+                return [
+                  ...prev,
+                  { role: 'assistant', content: text, type: 'text' },
+                ];
+              }
+
+              const updated = [...prev];
+              updated[updated.length - 1] = {
+                ...last,
+                content: `${last.content}${text}`,
+              };
+              return updated;
+            });
+          },
+          onDone: (payload) => {
+            if (payload?.conversationId) {
+              conversationIdRef.current = payload.conversationId;
+              localStorage.setItem('conversationId', payload.conversationId);
+            }
+
+            if (payload?.content) {
+              setMessages((prev) => {
+                const last = prev[prev.length - 1];
+                if (!last || last.role !== 'assistant') {
+                  return [
+                    ...prev,
+                    {
+                      role: 'assistant',
+                      content: payload.content,
+                      type: payload.format || 'text',
+                    },
+                  ];
+                }
+
+                const updated = [...prev];
+                updated[updated.length - 1] = {
+                  ...last,
+                  content: payload.content,
+                  type: payload.format || last.type || 'text',
+                };
+                return updated;
+              });
+            }
+          },
+        }
       );
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      console.error('Chat stream error:', err);
+      toast.error(err?.message || 'Could not send your message. Try again.');
     } finally {
+      if (streamAbortRef.current === abortController) {
+        streamAbortRef.current = null;
+      }
       setLoadingReply(false);
+      setStreamStatus(null);
+      setHasStreamedText(false);
     }
   };
 
@@ -135,6 +207,11 @@ export default function ChatPage() {
       return;
     }
 
+    if (file.size > MAX_PDF_SIZE_BYTES) {
+      toast.error('PDF file size must be 10 MB or less.');
+      return;
+    }
+
     setUploadingPdf(true);
     try {
       const data = await chatService.uploadDocument(file);
@@ -144,15 +221,13 @@ export default function ChatPage() {
           ...prev,
         ]);
       }
-      toast.success(
-        `Uploaded ${file.name}}`,
-      );
+      toast.success(`Uploaded ${file.name}`);
     } catch (err) {
       console.error('PDF upload error:', err);
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Could not upload PDF. Try again.',
+          'Could not upload PDF. Try again.'
       );
     } finally {
       setUploadingPdf(false);
@@ -169,7 +244,7 @@ export default function ChatPage() {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Could not delete document. Try again.',
+          'Could not delete document. Try again.'
       );
     } finally {
       setDeletingDocId(null);
@@ -177,10 +252,14 @@ export default function ChatPage() {
   }, []);
 
   const startNewChat = useCallback(() => {
+    streamAbortRef.current?.abort();
     conversationIdRef.current = null;
     localStorage.removeItem('conversationId');
     setMessages([]);
     setInput('');
+    setLoadingReply(false);
+    setStreamStatus(null);
+    setHasStreamedText(false);
   }, []);
 
   if (loadingConversation) {
@@ -193,7 +272,7 @@ export default function ChatPage() {
 
   return (
     <div
-      aria-label="Nexora AI assistant chat"
+      aria-label="PersonalAI assistant chat"
       className="fixed inset-0 z-50 flex h-screen w-screen flex-col overflow-hidden bg-[#0b0f14] text-slate-200"
     >
       {/* Header glow */}
@@ -259,14 +338,14 @@ export default function ChatPage() {
             <MessageItem key={index} message={msg} />
           ))}
 
-          {/* Loading indicator */}
-          {loadingReply && (
+          {/* Loading indicator (shown before first token arrives or during tool calls) */}
+          {loadingReply && (!hasStreamedText || streamStatus) && (
             <div className="flex items-end gap-2.5" aria-live="polite">
               <span className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-300 ring-1 ring-cyan-400/20">
                 <Sparkles size={14} strokeWidth={2} />
               </span>
 
-              <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-white/[0.07] bg-[#131a22] px-4 py-3.5">
+              <div className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-white/[0.07] bg-[#131a22] px-4 py-3.5">
                 <span className="sr-only">Waiting for a reply</span>
 
                 {[0, 1, 2].map((dot) => (
@@ -276,6 +355,12 @@ export default function ChatPage() {
                     style={{ animationDelay: `${dot * 0.15}s` }}
                   />
                 ))}
+
+                {streamStatus && (
+                  <span className="ml-1 text-xs text-slate-400">
+                    {streamStatus}
+                  </span>
+                )}
               </div>
             </div>
           )}

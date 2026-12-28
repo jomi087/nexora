@@ -8,7 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const standardFontsDir = path.resolve(
   __dirname,
-  'node_modules/pdfjs-dist/standard_fonts',
+  'node_modules/pdfjs-dist/standard_fonts'
 );
 
 function pdfjsStandardFontsPlugin() {
@@ -18,7 +18,11 @@ function pdfjsStandardFontsPlugin() {
       server.middlewares.use('/pdfjs-standard-fonts', (req, res, next) => {
         const fileName = path.basename((req.url || '').split('?')[0]);
         const filePath = path.join(standardFontsDir, fileName);
-        if (fileName && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+        if (
+          fileName &&
+          fs.existsSync(filePath) &&
+          fs.statSync(filePath).isFile()
+        ) {
           res.setHeader('Content-Type', 'application/octet-stream');
           fs.createReadStream(filePath).pipe(res);
           return;
@@ -47,10 +51,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), pdfjsStandardFontsPlugin()],
   server: {
     fs: {
-      allow: [
-        __dirname,
-        path.resolve(__dirname, '../server/src/upload'),
-      ],
+      allow: [__dirname, path.resolve(__dirname, '../server/src/upload')],
     },
   },
 });

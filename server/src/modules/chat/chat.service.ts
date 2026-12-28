@@ -265,32 +265,75 @@ export class ChatService {
    * - ROADMAP: Generates a structured roadmap response.
    * - Default: Generates a standard text response.
    */
-  async generateReply(
+  // async generateReply(
+  //   sendMessageDto: SendMessageDto,
+  //   user: AuthenticatedUser,
+  // ): Promise<GenerateReplyResult> {
+  //   const conversationId = sendMessageDto.conversationId!;
+
+  //   // Retrieve the conversation history and summarize older messages if necessary.
+  //   const [conversationContext, availableDocuments] = await Promise.all([
+  //     this.getConversationHistory(sendMessageDto, user),
+  //     this.documentService.getAvailableDocumentNames(user.sub),
+  //   ]);
+
+  //   // Generate a standard text response for all other detected intents.
+  //   const result = await this.openRouter.generateReply_SDK({
+  //     ...conversationContext,
+  //     userId: user.sub,
+  //     conversationId,
+  //     availableDocuments,
+  //   });
+
+  //   // Persist the generated assistant response in the conversation history.
+  //   await this.messageRepository.save({
+  //     conversationId: sendMessageDto.conversationId!,
+  //     role: MessageRole.ASSISTANT,
+  //     content: result.content,
+  //   });
+
+  //   return {
+  //     format: result.format,
+  //     content: result.content,
+  //   };
+  // }
+
+  /**
+   * Streams an AI response token-by-token and persists the completed reply.
+   */
+  async generateReplyStream(
     sendMessageDto: SendMessageDto,
     user: AuthenticatedUser,
+    callbacks: {
+      onDelta: (text: string) => void;
+      onToolStart?: (toolNames: string[]) => void;
+      signal?: AbortSignal;
+    },
   ): Promise<GenerateReplyResult> {
     const conversationId = sendMessageDto.conversationId!;
 
-    // Retrieve the conversation history and summarize older messages if necessary.
     const [conversationContext, availableDocuments] = await Promise.all([
       this.getConversationHistory(sendMessageDto, user),
       this.documentService.getAvailableDocumentNames(user.sub),
     ]);
 
-    // Generate a standard text response for all other detected intents.
-    const result = await this.openRouter.generateReply_SDK({
-      ...conversationContext,
-      userId: user.sub,
-      conversationId,
-      availableDocuments,
-    });
+    const result = await this.openRouter.generateReplyStream_SDK(
+      {
+        ...conversationContext,
+        userId: user.sub,
+        conversationId,
+        availableDocuments,
+      },
+      callbacks,
+    );
 
-    // Persist the generated assistant response in the conversation history.
-    await this.messageRepository.save({
-      conversationId: sendMessageDto.conversationId!,
-      role: MessageRole.ASSISTANT,
-      content: result.content,
-    });
+    if (!callbacks.signal?.aborted && result.content.trim()) {
+      await this.messageRepository.save({
+        conversationId,
+        role: MessageRole.ASSISTANT,
+        content: result.content,
+      });
+    }
 
     return {
       format: result.format,

@@ -2,9 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { MessageCircle, User, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
-function Header({
-  onNewChat,
-}) {
+function Header({ onNewChat }) {
   const { user, isAuthenticated, logout } = useAuth();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -107,7 +105,7 @@ function Header({
                 {user.email}
               </div>
             )}
-            
+
             <button
               type="button"
               onClick={handleLogout}

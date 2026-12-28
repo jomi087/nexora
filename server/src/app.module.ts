@@ -7,7 +7,6 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 
-
 @Module({
   imports: [
     ConfigModule.forRoot({

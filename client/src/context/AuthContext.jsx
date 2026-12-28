@@ -4,7 +4,6 @@ import api from '../services/api.js';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -43,7 +42,6 @@ export function AuthProvider({ children }) {
     setUser(null);
     localStorage.removeItem('token');
   };
-
 
   return (
     <AuthContext.Provider

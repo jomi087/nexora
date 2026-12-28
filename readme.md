@@ -1,308 +1,152 @@
-*# Nexora – AI Personal Assistant*
+# Nexora – AI Personal Assistant
 
+Nexora is a full-stack AI chat assistant where an LLM streams responses in real time over Server-Sent Events (SSE), calls external tools via MCP (Model Context Protocol) HTTP servers, retrieves context from public and private PDF documents using hybrid RAG (vector similarity + full-text keyword search), and maintains long-running conversations through automatic rolling summarization.
 
+---
 
-*Nexora is a full-stack AI chat application where an LLM can call external tools through MCP (Model Context Protocol) HTTP servers — an AI assistant that isn't limited to its training data, but can look up the current date/time, search the web, fetch docs, weather, or jobs via connected MCP servers.*
+## Key Capabilities
 
+- **Real-Time SSE Streaming:** Token-by-token response streaming (`POST /api/v1/chat/messages/stream`) with live tool-execution status updates (`Searching documents...`, `Running tools...`) and client/server `AbortController` cancellation.
+- **Hybrid RAG over PDFs:**
+  - Users (`customer` role) can upload private PDFs (resumes, project docs, certificates); admins (`admin` role) can upload public/platform-wide PDFs (e.g., Terms and Conditions).
+  - Enforces a **10 MB** file size limit and PDF-only validation on both client and server.
+  - Normalizes extracted PDF text and splits along natural paragraph, sentence, and word boundaries (`chunkSize = 1000`, `overlap = 150`).
+  - Batch-inserts embeddings into PostgreSQL (`pgvector`) using `UNNEST` and retrieves chunks via a hybrid score combining cosine vector similarity and PostgreSQL `ts_rank_cd` full-text keyword matching.
+  - Applies round-robin cross-document selection and chronological `chunkIndex` grouping so multi-document queries synthesize coherent answers without one document crowding out others.
+- **MCP Tool Calling:** Connects to five Streamable HTTP MCP servers (`Weather`, `Context7`, `Jobspipe`, `DateTime`, `WebSearch`) and executes multi-round tool calls (up to 10 rounds) alongside the built-in `search_documents` tool.
+- **Conversation Summarization:** Automatically summarizes older messages in batches (`SUMMARY_BATCH_SIZE = 5`) while keeping the most recent messages (`RECENT_MESSAGE_LIMIT = 10`) in active context.
+- **Authentication & Role-Based Access:** JWT authentication (`signup`, `signin`, `me`) with `bcryptjs` password hashing and `RolesGuard` (`customer` / `admin`).
 
+---
 
-*# High-Level Architecture*
+## High-Level Architecture
 
+The repository consists of three main parts:
 
+### 1. Client — React + Vite SPA (`client/`)
 
-*The application consists of three main parts:*
+Built with:
 
+- **React 19** + **Vite**
+- **Tailwind CSS 4**
+- **React Router 7** (`ProtectedRoute` / `UnprotectedRoute` guards)
+- **Axios** (`client/src/services/api.js`) + native `fetch` `ReadableStream` for SSE (`client/src/services/chat.service.js`)
+- **`react-markdown`** + **`remark-gfm`** for rendering assistant responses
+- **`lucide-react`**, **`react-hot-toast`**, **`pdfjs-dist`**
 
+#### Pages & Components
 
-*## 1. Client — React + Vite SPA (`client/`)*
+- `client/src/pages/AuthPage.jsx` — Sign-in / sign-up UI.
+- `client/src/pages/ChatPage.jsx` — Main streaming chat interface, PDF upload (10 MB limit), document management (`UploadedDocumentsPanel`), terms viewer (`TermsDrawer`), and stream abort handling on unmount or new chat.
+- `client/src/services/chat.service.js` — `getConversation`, `sendMessageStream` (SSE parser for `meta`, `status`, `delta`, `done`, `error` events), `uploadDocument`, `getDocuments`, `deleteDocument`.
 
+---
 
+### 2. Server — NestJS Backend (`server/`)
 
-*The frontend is a Single Page Application (SPA) built with:*
+A modular NestJS 12 application with global prefix `/api/v1`, `ValidationPipe`, and CORS configuration.
 
+**Entry point:** `server/src/app.module.ts` wires together:
 
+- `ConfigModule` (loads `.env.<NODE_ENV>`, `.env`, or `server/.env`)
+- `DatabaseModule` (TypeORM + PostgreSQL + `pgvector`)
+- `ChatModule`
+- `AuthModule`
+- `McpModule`
+- `DocumentModule` & `EmbeddingModule` (imported by `ChatModule`)
 
-*- React 19*
+#### Database Entities (`server/src/infrastructure/database/entities/`)
 
-*- Vite*
+- `User`
+- `Conversation` (stores `summary` for rolling context)
+- `Message`
+- `Document` (nullable `userId`: `null` = public/global, non-null = private user document)
+- `DocumentChunk` (stores `chunkIndex`, `content`, and `pgvector` `embedding`)
 
-*- Tailwind CSS 4*
+#### API Endpoints (`/api/v1`)
 
-*- React Router*
+| Module | Method | Endpoint | Auth / Role | Purpose |
+|---|---|---|---|---|
+| Auth | `POST` | `/auth/signup` | Public | Register a new user |
+| Auth | `POST` | `/auth/signin` | Public | Authenticate and receive JWT |
+| Auth | `GET` | `/auth/me` | JWT | Fetch current user profile |
+| Chat | `GET` | `/chat/:id` | JWT | Load conversation messages |
+| Chat | `POST` | `/chat/messages/stream` | JWT | Stream AI reply via SSE (`meta`, `status`, `delta`, `done`, `error`) |
+| Document | `GET` | `/documents` | JWT | List authenticated user's uploaded documents |
+| Document | `DELETE` | `/documents/:id` | JWT | Delete a user's document (UUID validated) |
+| Document | `POST` | `/documents/upload` | JWT + `customer` | Upload a private PDF (max 10 MB) |
+| Document | `POST` | `/documents/admin/upload` | JWT + `admin` | Upload a public/global PDF (max 10 MB) |
 
-*- Axios*
+#### AI Orchestration (`server/src/modules/chat/ai/openrouter.service.ts`)
 
-*- `react-markdown` + `remark-gfm` for rendering AI responses.*
+- Uses `@openrouter/sdk` with streaming enabled (`generateReplyStream_SDK`).
+- Injects conversation summary and available document names (grouped by `public` and `private` visibility) into the system prompt (`NEXORA_SYSTEM_INSTRUCTION`), enforcing strict grounding, relevance filtering, and cross-document synthesis.
+- Exposes MCP tools plus `search_documents` (validated with Zod: `query`, optional `scope`: `"all" | "private" | "public"`, optional `filenames`, optional `limit` 1–15).
+- Accumulates streamed tool calls, executes them via `executeToolCalls`, and loops for up to `MAX_TOOL_ROUNDS = 10`.
 
+#### Embeddings & Document Pipeline (`server/src/modules/embedding/` & `server/src/modules/document/`)
 
+- `GeminiEmbeddingService` (`@google/genai`) generates query and batch chunk embeddings using `GEMINI_API_KEY` and `GEMINI_MODEL`.
+- `TextChunker` normalizes whitespace/line-wrapping and splits text along natural boundaries.
+- `DocumentRepository` performs batch `UNNEST` inserts and hybrid vector + `ts_rank_cd` full-text queries.
+- `DocumentService` filters by `MIN_SIMILARITY_THRESHOLD = 0.25` (or keyword match), balances results across documents via round-robin (`selectDiverseChunks`), and groups excerpts chronologically per document (`groupChunksByDocument`).
 
-*### Authentication \& Routing*
+#### MCP Client (`server/src/modules/mcp/mcp-client.service.ts`)
 
+On startup, connects via `StreamableHTTPClientTransport` to five MCP servers, discovers their tools, and routes AI tool calls:
 
+- `weather` (`WEATHER_MCP_URL`)
+- `context7` (`CONTEXT7_MCP_URL`)
+- `jobspipe` (`JOBSPIPE_MCP_URL`, authenticated with `JOBSPIPE_API_KEY`)
+- `dateTime` (`DATETIME_MCP_URL`)
+- `webSearch` (`WEB_SEARCH_MCP_URL`)
 
-*- Auth Context manages authentication state.*
+---
 
-*- `ProtectedRoute` protects the chat UI from unauthorized access.*
+### 3. Local MCP Servers
 
-*- Main pages:*
+Custom TypeScript MCP servers designed for HTTP hosting:
 
-&#x20; *- `AuthPage.jsx`*
+- `datetime-mcp-server/` — Date and time tools (`src/tools/datetime.tool.ts`).
+- `web-search-mcp-server/` — Web search tools (`src/tools/web-search.tool.ts`).
 
-&#x20; *- `ChatPage.jsx`*
+---
 
+## Configuration
 
+### Server (`server/.env` or `server/.env.development`)
 
-*### API Services*
+- `PORT` — Server port (defaults to `3000`)
+- `ORIGIN` — Comma-separated allowed CORS origins
+- `DATABASE_URL` — PostgreSQL connection string (with `pgvector` enabled)
+- `JWT_SECRET` — Secret key for signing/verifying JWTs
+- `OPENROUTER_API_KEY` — OpenRouter API key
+- `OPENROUTER_MODEL` — Default OpenRouter model ID (defaults to `nvidia/nemotron-3-ultra-550b-a55b:free`)
+- `GEMINI_API_KEY` — Google GenAI API key for embeddings
+- `GEMINI_MODEL` — Gemini embedding model name
+- `WEATHER_MCP_URL`, `CONTEXT7_MCP_URL`, `JOBSPIPE_MCP_URL`, `JOBSPIPE_API_KEY`, `DATETIME_MCP_URL`, `WEB_SEARCH_MCP_URL` — MCP server endpoints and credentials
 
+### Client (`client/.env`)
 
+- `VITE_API_BASE_URL` — Base URL of the NestJS API (e.g., `http://localhost:3000/api/v1`)
 
-*Located in `client/src/services/`:*
+---
 
+## Running Locally
 
+### Server
 
-*- `auth.service.js` — Authentication-related API calls.*
+```bash
+cd server
+npm install
+npm run migration:run
+npm run start:dev
+```
 
-*- `chat.service.js` — Chat-related API calls.*
+### Client
 
-*- `api.js` — Shared Axios API configuration.*
-
-
-
-*---*
-
-
-
-*## 2. Server — NestJS Backend (`server/`)*
-
-
-
-*The backend is a modular NestJS application.*
-
-
-
-*### Application Structure*
-
-
-
-*\*\*Entry point:\*\* `server/src/app.module.ts`*
-
-
-
-*The root module wires together:*
-
-
-
-*- `ConfigModule`*
-
-*- `DatabaseModule`*
-
-*- `ChatModule`*
-
-*- `AuthModule`*
-
-*- `McpModule`*
-
-
-
-*### Authentication*
-
-
-
-*Located in `server/src/modules/auth/`.*
-
-
-
-*- JWT-based signup and signin.*
-
-*- `bcryptjs` for password hashing.*
-
-*- `jsonwebtoken` for JWT generation and verification.*
-
-*- `JwtAuthGuard` protects secured endpoints.*
-
-
-
-*### Database \& Persistence*
-
-
-
-*Uses TypeORM for database management.*
-
-
-
-*Entities are located in:*
-
-
-
-*`server/src/infrastructure/database/entities/`*
-
-
-
-*Main entities:*
-
-
-
-*- `User`*
-
-*- `Conversation`*
-
-*- `Message`*
-
-
-
-*### Chat API*
-
-
-
-*Controller: `server/src/modules/chat/chat.controller.ts`*
-
-
-
-*Available endpoints:*
-
-
-
-*| Method | Endpoint | Purpose |*
-
-*|---|---|---|*
-
-*| GET | `/chat/:id` | Load a conversation |*
-
-*| POST | `/chat/messages` | Send a message |*
-
-
-
-*### AI Orchestration*
-
-
-
-*Service: `server/src/modules/chat/ai/openrouter.service.ts`*
-
-
-
-*Responsible for communicating with AI models through the OpenRouter SDK.*
-
-
-
-*Key responsibilities:*
-
-
-
-*1. Discovers available MCP tools.*
-
-*2. Converts MCP tool definitions into OpenAI-style function definitions.*
-
-*3. Provides the tools to the AI model.*
-
-*4. Executes requested tool calls.*
-
-*5. Sends tool execution results back to the model.*
-
-*6. Continues the tool-calling loop for a maximum of 5 rounds.*
-
-
-
-*### MCP Client*
-
-
-
-*Service: `server/src/modules/mcp/mcp-client.service.ts`*
-
-
-
-*Responsible for managing connections to remote MCP servers.*
-
-
-
-*On application startup, it:*
-
-
-
-*1. Connects to five remote MCP servers using Streamable HTTP transport.*
-
-*2. Discovers and lists their available tools.*
-
-*3. Maintains server connections.*
-
-*4. Routes AI-requested tool calls to the appropriate MCP server and connection.*
-
-
-
-*Connected MCP servers:*
-
-
-
-*- Weather*
-
-*- Context7*
-
-*- Jobspipe*
-
-*- DateTime*
-
-*- WebSearch*
-
-
-
-*---*
-
-
-
-*## 3. MCP Servers — Local Packages*
-
-
-
-*The repository also contains two custom MCP servers implemented in TypeScript and designed for HTTP hosting.*
-
-
-
-*### DateTime MCP Server*
-
-
-
-*Directory: `datetime-mcp-server/`*
-
-
-
-*- Provides date and time-related tools.*
-
-*- Tool implementation: `src/tools/datetime.tool.ts`.*
-
-
-
-*### Web Search MCP Server*
-
-
-
-*Directory: `web-search-mcp-server/`*
-
-
-
-*- Provides web search functionality.*
-
-*- Tool implementation: `src/tools/web-search.tool.ts`.*
-
-
-
-*Both servers expose their functionality through the Model Context Protocol (MCP).*
-
-
-
-*---*
-
-
-
-*## Architecture Summary*
-
-
-
-*The application follows a three-part architecture:*
-
-
-
-*1. \*\*Client:\*\* Handles the user interface, authentication state, routing, and API communication.*
-
-*2. \*\*Server:\*\* Handles authentication, persistence, chat management, AI orchestration, and MCP client connections.*
-
-*3. \*\*MCP Servers:\*\* Provide external and custom tools that the AI can discover and execute through the MCP protocol.*
-
+```bash
+cd client
+npm install
+npm run dev
+```

@@ -33,6 +33,8 @@ async function bootstrap() {
   const PORT = process.env.PORT || 3000;
   app.setGlobalPrefix('api/v1');
 
-  await app.listen(PORT, () => console.log(`Server listening at http://localhost:${PORT}/api/v1`));
+  await app.listen(PORT, () =>
+    console.log(`Server listening at http://localhost:${PORT}/api/v1`),
+  );
 }
 await bootstrap();
