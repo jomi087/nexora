@@ -132,7 +132,16 @@ Custom TypeScript MCP servers designed for HTTP hosting:
 
 ---
 
+## Prerequisites
+
+- **Node.js 24 LTS** (pinned in `.nvmrc`) and **npm**
+- **PostgreSQL** with the **`pgvector`** extension installed/enabled (required by `InitialSchema` migration `CREATE EXTENSION IF NOT EXISTS vector`)
+
+---
+
 ## Running Locally
+
+> **Windows note:** If `npm ci` fails with `EPERM: operation not permitted, unlink ...oxlint.win32-x64-msvc.node`, close any editor/language-server or `node`/`oxlint` process holding the binary (such as VS Code's Oxlint extension) and re-run `npm ci`.
 
 ### Server
 
@@ -143,6 +152,14 @@ npm run migration:run
 npm run start:dev
 ```
 
+Useful server commands:
+
+- `npm test` / `npm run test:e2e` — Run unit and E2E tests (Vitest)
+- `npm run lint` — Run Oxlint (`oxlint --type-aware src/ test/`)
+- `npm run format:check` — Check Prettier formatting (`src/**/*.ts`)
+- `npm run build` — Build production output (`nest build`)
+- `npm run migration:run:prod` / `npm run start:prod` — Run migrations and start the production build
+
 ### Client
 
 ```bash
@@ -150,3 +167,36 @@ cd client
 npm install
 npm run dev
 ```
+
+Useful client commands:
+
+- `npm run lint` — Run ESLint
+- `npm run format:check` — Check Prettier formatting
+- `npm run build` — Build production bundle (`vite build`)
+
+### Local MCP Servers
+
+Both `datetime-mcp-server/` and `web-search-mcp-server/` include `.env.development` / `.env.production` configuration and can be run locally:
+
+```bash
+cd datetime-mcp-server
+npm install
+npm run dev        # or: npm run build && npm start
+```
+
+```bash
+cd web-search-mcp-server
+npm install
+npm run dev        # or: npm run build && npm start
+```
+
+---
+
+## CI/CD
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main` using the Node.js version pinned in `.nvmrc` for both `client` and `server`:
+
+1. `npm ci`
+2. `npm run lint`
+3. `npm run format:check`
+4. `npm run build`
