@@ -5,70 +5,70 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
-} from "@nestjs/common"
-import { ConfigService } from "@nestjs/config"
-import { NEXORA_SYSTEM_INSTRUCTION } from "./prompts/system-instruction.js"
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NEXORA_SYSTEM_INSTRUCTION } from './prompts/system-instruction.js';
 
 // sdk
-import { OpenRouter } from "@openrouter/sdk"
-import { ChatMessage, ConversationContext } from "./chat-message.type.js"
-import { SUMMARIZATION_PROMPT } from "./prompts/summarization-prompt.js"
-import { ChatMessages } from "@openrouter/sdk/models"
-import { McpClientService } from "../../mcp/mcp-client.service.js"
-import { z } from "zod/v4"
-import { DocumentService } from "../../document/document.service.js"
-import { AvailableDocument } from "../../document/types/availableDocument.types.js"
+import { OpenRouter } from '@openrouter/sdk';
+import { ChatMessage, ConversationContext } from './chat-message.type.js';
+import { SUMMARIZATION_PROMPT } from './prompts/summarization-prompt.js';
+import { ChatMessages } from '@openrouter/sdk/models';
+import { McpClientService } from '../../mcp/mcp-client.service.js';
+import { z } from 'zod/v4';
+import { DocumentService } from '../../document/document.service.js';
+import { AvailableDocument } from '../../document/types/availableDocument.types.js';
 
 @Injectable()
 export class OpenRouterService {
   // NestJS logger used to record debugging information and errors.
-  private readonly logger = new Logger(OpenRouterService.name)
-  private readonly defaultModel: string
-  private readonly apiKey: string
-  private readonly openRouter: OpenRouter
-  private readonly MAX_TOOL_ROUNDS = 10
+  private readonly logger = new Logger(OpenRouterService.name);
+  private readonly defaultModel: string;
+  private readonly apiKey: string;
+  private readonly openRouter: OpenRouter;
+  private readonly MAX_TOOL_ROUNDS = 10;
 
   private readonly tools = [
     {
-      type: "function" as const,
+      type: 'function' as const,
       function: {
-        name: "search_documents",
+        name: 'search_documents',
         description:
           'Search Nexora’s PDF knowledge base, which contains both (1) public/global documents available to all users (such as Nexora Terms and Conditions and platform policies) and (2) the authenticated user’s own private uploaded PDFs (such as resumes, work experience, personal project documentation, certificates, or any other user-uploaded PDF). Always call this tool when the user asks about Terms and Conditions, platform policies, their own background/experience/skills/projects/certificates, or any specific topic that may be in their uploaded documents—even if the user does not explicitly mention a PDF or uploaded file. Examples: "What are the Terms and Conditions?", "Can I share my account?", "What is my professional experience?", "Summarize my projects", "What skills are on my resume?", "What does my certificate say?". Do not use it for simple greetings or purely general-knowledge questions.',
         parameters: {
-          type: "object",
+          type: 'object',
           properties: {
             query: {
-              type: "string",
+              type: 'string',
               description:
-                "A focused search query describing the information to find in public or user-uploaded PDF documents.",
+                'A focused search query describing the information to find in public or user-uploaded PDF documents.',
             },
             scope: {
-              type: "string",
-              enum: ["all", "private", "public"],
+              type: 'string',
+              enum: ['all', 'private', 'public'],
               description:
                 'Optional visibility filter: "private" for user-uploaded PDFs (resume, projects, certificates), "public" for platform policies/terms, or "all" (default).',
             },
             filenames: {
-              type: "array",
-              items: { type: "string" },
+              type: 'array',
+              items: { type: 'string' },
               description:
-                "Optional list of exact document filenames from AVAILABLE DOCUMENTS to restrict the search to specific PDFs.",
+                'Optional list of exact document filenames from AVAILABLE DOCUMENTS to restrict the search to specific PDFs.',
             },
             limit: {
-              type: "integer",
+              type: 'integer',
               minimum: 1,
               maximum: 15,
               description:
-                "Optional maximum number of excerpts to retrieve (default 8, max 15).",
+                'Optional maximum number of excerpts to retrieve (default 8, max 15).',
             },
           },
-          required: ["query"],
+          required: ['query'],
           additionalProperties: false,
         },
       },
     },
-  ]
+  ];
 
   constructor(
     private readonly configService: ConfigService,
@@ -76,27 +76,27 @@ export class OpenRouterService {
     private readonly documentService: DocumentService,
   ) {
     const model =
-      this.configService.get<string>("OPENROUTER_MODEL") ||
+      this.configService.get<string>('OPENROUTER_MODEL') ||
       process.env.OPENROUTER_MODEL ||
-      "nvidia/nemotron-3-ultra-550b-a55b:free"
+      'nvidia/nemotron-3-ultra-550b-a55b:free';
 
     const apiKey =
-      this.configService.get<string>("OPENROUTER_API_KEY") ||
-      process.env.OPENROUTER_API_KEY
+      this.configService.get<string>('OPENROUTER_API_KEY') ||
+      process.env.OPENROUTER_API_KEY;
 
     if (!apiKey) {
       throw new InternalServerErrorException(
-        "OpenRouter is not configured properly (missing OPENROUTER_API_KEY)",
-      )
+        'OpenRouter is not configured properly (missing OPENROUTER_API_KEY)',
+      );
     }
 
-    this.apiKey = apiKey
-    this.defaultModel = model
+    this.apiKey = apiKey;
+    this.defaultModel = model;
 
     // Initialize the OpenRouter SDK client with the API key.
     this.openRouter = new OpenRouter({
       apiKey: this.apiKey,
-    })
+    });
   }
 
   // Creates the system instruction sent to the AI model.
@@ -104,26 +104,26 @@ export class OpenRouterService {
     summary: string | null,
     availableDocuments: AvailableDocument[],
   ): string {
-    let instruction = NEXORA_SYSTEM_INSTRUCTION
+    let instruction = NEXORA_SYSTEM_INSTRUCTION;
 
     if (summary) {
       instruction += `
         Previous conversation summary:
         ${summary}
         Use this summary as additional context when answering the user.
-      `
+      `;
     }
 
     if (availableDocuments.length > 0) {
       const publicDocuments = availableDocuments
-        .filter((doc) => doc.visibility === "public")
+        .filter((doc) => doc.visibility === 'public')
         .map((doc) => `- ${doc.filename}`)
-        .join("\n")
+        .join('\n');
 
       const privateDocuments = availableDocuments
-        .filter((doc) => doc.visibility === "private")
+        .filter((doc) => doc.visibility === 'private')
         .map((doc) => `- ${doc.filename}`)
-        .join("\n")
+        .join('\n');
 
       instruction += `
 
@@ -132,10 +132,10 @@ export class OpenRouterService {
         The following documents are available through the search_documents tool.
 
         Public documents:
-        ${publicDocuments || "- None"}
+        ${publicDocuments || '- None'}
 
         Documents uploaded by the current user:
-        ${privateDocuments || "- None"}
+        ${privateDocuments || '- None'}
 
         DOCUMENT RETRIEVAL RULE:
           When the user's question may be answered using any of the available documents, call search_documents before answering.
@@ -151,10 +151,10 @@ export class OpenRouterService {
 
           Never invent information that is not supported by the retrieved document content.
           Always respect the authenticated user's document access permissions.
-      `
+      `;
     }
 
-    return instruction
+    return instruction;
   }
 
   // Summarizes the conversation history using the OpenRouter model.
@@ -162,16 +162,16 @@ export class OpenRouterService {
     previousSummary: string | null,
     messages: ChatMessage[],
   ): Promise<string> {
-    const targetModel = this.defaultModel
+    const targetModel = this.defaultModel;
 
     this.logger.debug(
       `Summarizing conversation with OpenRouterSDK using model: ${targetModel}`,
-    )
+    );
 
     const conversation = messages
       .map((message) => `${message.role}: ${message.content}`)
-      .join("\n")
-    const prompt = SUMMARIZATION_PROMPT(previousSummary, conversation)
+      .join('\n');
+    const prompt = SUMMARIZATION_PROMPT(previousSummary, conversation);
 
     try {
       const response = await this.openRouter.chat.send({
@@ -179,70 +179,70 @@ export class OpenRouterService {
           model: targetModel,
           messages: [
             {
-              role: "system" as const,
+              role: 'system' as const,
               content: prompt,
             },
           ],
           temperature: 0.2,
           stream: false,
         },
-      })
+      });
 
-      const summary = response.choices?.[0]?.message?.content
+      const summary = response.choices?.[0]?.message?.content;
 
-      if (typeof summary !== "string" || !summary.trim()) {
+      if (typeof summary !== 'string' || !summary.trim()) {
         throw new BadGatewayException(
-          "OpenRouter returned no text response for summary",
-        )
+          'OpenRouter returned no text response for summary',
+        );
       }
 
-      return summary
+      return summary;
     } catch (error) {
       this.logger.error(
         `OpenRouter summarization failed on ${targetModel}:`,
         error,
-      )
+      );
 
       if (error instanceof HttpException) {
-        throw error
+        throw error;
       }
 
       throw new BadGatewayException(
-        `OpenRouter summarization failed: ${error instanceof Error ? error.message : "Unknown error"}`,
-      )
+        `OpenRouter summarization failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
     }
   }
 
   private async executeToolCalls(
     toolCalls: Array<{
-      id: string
-      function: { name: string; arguments: string }
+      id: string;
+      function: { name: string; arguments: string };
     }>,
     userId: string,
     contents: ChatMessages[],
   ): Promise<void> {
     for (const toolCall of toolCalls) {
-      const functionName = toolCall.function.name
-      this.logger.debug(`Executing tool: ${functionName}`)
+      const functionName = toolCall.function.name;
+      this.logger.debug(`Executing tool: ${functionName}`);
 
       try {
-        const args = JSON.parse(toolCall.function.arguments || "{}")
-        let result: unknown
+        const args = JSON.parse(toolCall.function.arguments || '{}');
+        let result: unknown;
 
         switch (functionName) {
-          case "search_documents": {
+          case 'search_documents': {
             const SearchDocumentsSchema = z
               .object({
-                query: z.string().trim().min(1, "Search query cannot be empty"),
-                scope: z.enum(["all", "private", "public"]).optional(),
+                query: z.string().trim().min(1, 'Search query cannot be empty'),
+                scope: z.enum(['all', 'private', 'public']).optional(),
                 filenames: z.array(z.string().trim().min(1)).max(10).optional(),
                 limit: z.number().int().min(1).max(15).optional(),
               })
-              .strict()
-            const parsed = SearchDocumentsSchema.safeParse(args)
+              .strict();
+            const parsed = SearchDocumentsSchema.safeParse(args);
 
             if (!parsed.success) {
-              throw new BadRequestException("invalid tool arguments")
+              throw new BadRequestException('invalid tool arguments');
             }
 
             const output = await this.documentService.retrieveRelevantChunks(
@@ -253,35 +253,35 @@ export class OpenRouterService {
                 filenames: parsed.data.filenames,
                 limit: parsed.data.limit,
               },
-            )
+            );
 
             result =
               output.length > 0
                 ? output
-                : "couldn't find relevant information in the uploaded documents"
-            break
+                : "couldn't find relevant information in the uploaded documents";
+            break;
           }
 
           default:
-            result = await this.mcpClientService.callTool(functionName, args)
+            result = await this.mcpClientService.callTool(functionName, args);
         }
 
         contents.push({
-          role: "tool",
+          role: 'tool',
           toolCallId: toolCall.id,
           content: JSON.stringify({ result }),
-        })
+        });
       } catch (error) {
-        this.logger.error(`Tool execution failed: ${functionName}`, error)
+        this.logger.error(`Tool execution failed: ${functionName}`, error);
 
         contents.push({
-          role: "tool",
+          role: 'tool',
           toolCallId: toolCall.id,
           content: JSON.stringify({
             error:
-              error instanceof Error ? error.message : "Tool execution failed",
+              error instanceof Error ? error.message : 'Tool execution failed',
           }),
-        })
+        });
       }
     }
   }
@@ -399,22 +399,22 @@ export class OpenRouterService {
   async generateReplyStream_SDK(
     context: ConversationContext,
     callbacks: {
-      onDelta: (text: string) => void
-      onToolStart?: (toolNames: string[]) => void
-      signal?: AbortSignal
+      onDelta: (text: string) => void;
+      onToolStart?: (toolNames: string[]) => void;
+      signal?: AbortSignal;
     },
   ): Promise<{ format: string; content: string }> {
-    const targetModel = this.defaultModel
-    const mcpTools = await this.getOpenRouterTools()
-    const tools = [...mcpTools, ...this.tools]
+    const targetModel = this.defaultModel;
+    const mcpTools = await this.getOpenRouterTools();
+    const tools = [...mcpTools, ...this.tools];
 
     this.logger.debug(
       `Streaming reply with OpenRouterSDK using model: ${targetModel}`,
-    )
+    );
 
     const contents: ChatMessages[] = [
       {
-        role: "system",
+        role: 'system',
         content: this.getSystemInstruction(
           context.summary,
           context.availableDocuments,
@@ -424,14 +424,14 @@ export class OpenRouterService {
         role: message.role,
         content: message.content,
       })),
-    ]
+    ];
 
-    let toolRounds = 0
+    let toolRounds = 0;
 
     try {
       while (true) {
         if (callbacks.signal?.aborted) {
-          return { format: "text", content: "" }
+          return { format: 'text', content: '' };
         }
 
         const stream = await this.openRouter.chat.send(
@@ -440,7 +440,7 @@ export class OpenRouterService {
               model: targetModel,
               messages: contents,
               tools: tools.length > 0 ? tools : undefined,
-              toolChoice: tools.length > 0 ? "auto" : undefined,
+              toolChoice: tools.length > 0 ? 'auto' : undefined,
               temperature: 0.2,
               stream: true,
             },
@@ -448,122 +448,122 @@ export class OpenRouterService {
           callbacks.signal
             ? { fetchOptions: { signal: callbacks.signal } }
             : undefined,
-        )
+        );
 
-        let roundContent = ""
+        let roundContent = '';
         const toolCallsByIndex = new Map<
           number,
           {
-            id: string
-            type: "function"
-            function: { name: string; arguments: string }
+            id: string;
+            type: 'function';
+            function: { name: string; arguments: string };
           }
-        >()
+        >();
 
         for await (const chunk of stream) {
           if (callbacks.signal?.aborted) {
-            return { format: "text", content: roundContent }
+            return { format: 'text', content: roundContent };
           }
 
           if (chunk.error) {
             throw new BadGatewayException(
-              chunk.error.message || "OpenRouter stream error",
-            )
+              chunk.error.message || 'OpenRouter stream error',
+            );
           }
 
-          const delta = chunk.choices?.[0]?.delta
-          if (!delta) continue
+          const delta = chunk.choices?.[0]?.delta;
+          if (!delta) continue;
 
-          if (typeof delta.content === "string" && delta.content.length > 0) {
-            roundContent += delta.content
-            callbacks.onDelta(delta.content)
+          if (typeof delta.content === 'string' && delta.content.length > 0) {
+            roundContent += delta.content;
+            callbacks.onDelta(delta.content);
           }
 
           if (Array.isArray(delta.toolCalls)) {
             for (const tc of delta.toolCalls) {
               const existing = toolCallsByIndex.get(tc.index) ?? {
                 id: tc.id ?? `call_${tc.index}`,
-                type: "function" as const,
-                function: { name: "", arguments: "" },
-              }
+                type: 'function' as const,
+                function: { name: '', arguments: '' },
+              };
 
-              if (tc.id) existing.id = tc.id
+              if (tc.id) existing.id = tc.id;
               if (tc.function?.name) {
-                existing.function.name += tc.function.name
+                existing.function.name += tc.function.name;
               }
               if (tc.function?.arguments) {
-                existing.function.arguments += tc.function.arguments
+                existing.function.arguments += tc.function.arguments;
               }
 
-              toolCallsByIndex.set(tc.index, existing)
+              toolCallsByIndex.set(tc.index, existing);
             }
           }
         }
 
         const toolCalls = Array.from(toolCallsByIndex.entries())
           .sort(([a], [b]) => a - b)
-          .map(([, tc]) => tc)
+          .map(([, tc]) => tc);
 
         if (toolCalls.length === 0) {
           if (!roundContent.trim()) {
             throw new BadGatewayException(
-              "OpenRouter returned no text response",
-            )
+              'OpenRouter returned no text response',
+            );
           }
 
           return {
-            format: "text",
+            format: 'text',
             content: roundContent,
-          }
+          };
         }
 
         if (toolRounds >= this.MAX_TOOL_ROUNDS) {
           throw new BadGatewayException(
             `Maximum tool-calling rounds (${this.MAX_TOOL_ROUNDS}) exceeded`,
-          )
+          );
         }
 
-        toolRounds++
-        callbacks.onToolStart?.(toolCalls.map((tc) => tc.function.name))
+        toolRounds++;
+        callbacks.onToolStart?.(toolCalls.map((tc) => tc.function.name));
 
         contents.push({
-          role: "assistant",
+          role: 'assistant',
           content: roundContent || null,
           toolCalls,
-        })
+        });
 
-        await this.executeToolCalls(toolCalls, context.userId, contents)
+        await this.executeToolCalls(toolCalls, context.userId, contents);
       }
     } catch (error) {
       if (callbacks.signal?.aborted) {
-        return { format: "text", content: "" }
+        return { format: 'text', content: '' };
       }
 
       this.logger.error(
         `OpenRouter generateReplyStream failed on ${targetModel}:`,
         error,
-      )
+      );
 
       if (error instanceof HttpException) {
-        throw error
+        throw error;
       }
 
       throw new BadGatewayException(
-        `OpenRouter request failed: ${error instanceof Error ? error.message : "Service unavailable"}`,
-      )
+        `OpenRouter request failed: ${error instanceof Error ? error.message : 'Service unavailable'}`,
+      );
     }
   }
 
   async getOpenRouterTools() {
-    const tools = await this.mcpClientService.getTools()
+    const tools = await this.mcpClientService.getTools();
 
     return tools.map((tool) => ({
-      type: "function" as const,
+      type: 'function' as const,
       function: {
         name: tool.name,
         description: tool.description,
         parameters: tool.inputSchema,
       },
-    }))
+    }));
   }
 }

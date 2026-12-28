@@ -19,7 +19,9 @@ export class JwtAuthGuard implements CanActivate {
   constructor(private readonly configService: ConfigService) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<RequestWithOptionalUser>();
+    const request = context
+      .switchToHttp()
+      .getRequest<RequestWithOptionalUser>();
 
     // Get the Authorization header
     const authHeader = request.headers.authorization;
@@ -32,7 +34,8 @@ export class JwtAuthGuard implements CanActivate {
     const token = authHeader.substring(7);
 
     // Get the JWT secret
-    const secret = this.configService.get<string>('JWT_SECRET') || process.env.JWT_SECRET;
+    const secret =
+      this.configService.get<string>('JWT_SECRET') || process.env.JWT_SECRET;
 
     if (!secret) {
       throw new InternalServerErrorException('JWT secret is not configured');
@@ -66,7 +69,9 @@ export class JwtAuthGuard implements CanActivate {
       }
 
       if (error instanceof jwt.TokenExpiredError) {
-        throw new UnauthorizedException('Session has expired. Please sign in again.');
+        throw new UnauthorizedException(
+          'Session has expired. Please sign in again.',
+        );
       }
 
       if (error instanceof jwt.JsonWebTokenError) {
@@ -74,7 +79,9 @@ export class JwtAuthGuard implements CanActivate {
       }
 
       if (error instanceof jwt.NotBeforeError) {
-        throw new UnauthorizedException('Authentication token is not active yet');
+        throw new UnauthorizedException(
+          'Authentication token is not active yet',
+        );
       }
 
       throw error;

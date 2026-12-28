@@ -1,4 +1,7 @@
-export const SUMMARIZATION_PROMPT = (previousSummary: string | null, conversation: string) => `
+export const SUMMARIZATION_PROMPT = (
+  previousSummary: string | null,
+  conversation: string,
+) => `
 You are a strict conversation summarization system.
 
 Your only task is to create an accurate summary of the conversation using

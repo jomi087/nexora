@@ -181,14 +181,12 @@ export default function ChatPage() {
               });
             }
           },
-        },
+        }
       );
     } catch (err) {
       if (err?.name === 'AbortError') return;
       console.error('Chat stream error:', err);
-      toast.error(
-        err?.message || 'Could not send your message. Try again.',
-      );
+      toast.error(err?.message || 'Could not send your message. Try again.');
     } finally {
       if (streamAbortRef.current === abortController) {
         streamAbortRef.current = null;
@@ -229,7 +227,7 @@ export default function ChatPage() {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Could not upload PDF. Try again.',
+          'Could not upload PDF. Try again.'
       );
     } finally {
       setUploadingPdf(false);
@@ -246,7 +244,7 @@ export default function ChatPage() {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Could not delete document. Try again.',
+          'Could not delete document. Try again.'
       );
     } finally {
       setDeletingDocId(null);

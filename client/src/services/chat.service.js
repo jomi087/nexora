@@ -13,7 +13,7 @@ export const chatService = {
 
   sendMessageStream: async (
     messageData,
-    { onMeta, onStatus, onDelta, onDone, signal } = {},
+    { onMeta, onStatus, onDelta, onDone, signal } = {}
   ) => {
     const token = localStorage.getItem('token');
     const baseUrl = import.meta.env.VITE_API_BASE_URL || '';

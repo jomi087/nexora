@@ -78,7 +78,7 @@ export class DocumentRepository {
           const contents = batch.map((item) => item.chunk);
           const embeddings = batch.map(
             (item) => `[${item.embedding.join(',')}]`,
-            // Here, the purpose is to convert the embedding array (e.g., [0.12, 0.45, 0.67]) into a string in the format  [0.12,0.45,0.67] (with brackets). 
+            // Here, the purpose is to convert the embedding array (e.g., [0.12, 0.45, 0.67]) into a string in the format  [0.12,0.45,0.67] (with brackets).
             // We do this because PostgreSQL's pgvector column expects the embedding values in this vector format when inserting data.
           );
 
@@ -234,7 +234,9 @@ export class DocumentRepository {
     });
   }
 
-  async findAvailableDocumentNames(userId: string): Promise<AvailableDocument[]> {
+  async findAvailableDocumentNames(
+    userId: string,
+  ): Promise<AvailableDocument[]> {
     const documents = await this.documentRepository.find({
       where: [{ userId }, { userId: IsNull() }],
       select: {

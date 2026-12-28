@@ -1,4 +1,4 @@
-import { AvailableDocument } from "../../document/types/availableDocument.types.js";
+import { AvailableDocument } from '../../document/types/availableDocument.types.js';
 
 export type ChatRole = 'user' | 'assistant';
 

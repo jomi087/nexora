@@ -27,7 +27,10 @@ export class ChatController {
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  async getConversation(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+  async getConversation(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
     if (!id) {
       throw new BadRequestException('Conversation ID is required');
     }
@@ -112,9 +115,7 @@ export class ChatController {
       this.logger.error('SSE stream error:', error);
       writeEvent('error', {
         message:
-          error instanceof Error
-            ? error.message
-            : 'Could not stream response',
+          error instanceof Error ? error.message : 'Could not stream response',
       });
     } finally {
       req.off('close', onClose);

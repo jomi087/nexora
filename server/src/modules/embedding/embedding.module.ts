@@ -3,6 +3,6 @@ import { GeminiEmbeddingService } from './gemini-embedding.service.js';
 
 @Module({
   providers: [GeminiEmbeddingService],
-  exports:[GeminiEmbeddingService]
+  exports: [GeminiEmbeddingService],
 })
 export class EmbeddingModule {}

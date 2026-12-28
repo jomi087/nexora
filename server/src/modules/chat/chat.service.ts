@@ -268,7 +268,7 @@ export class ChatService {
   // async generateReply(
   //   sendMessageDto: SendMessageDto,
   //   user: AuthenticatedUser,
-  // ): Promise<GenerateReplyResult> {  
+  // ): Promise<GenerateReplyResult> {
   //   const conversationId = sendMessageDto.conversationId!;
 
   //   // Retrieve the conversation history and summarize older messages if necessary.

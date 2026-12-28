@@ -1,5 +1,18 @@
-import { Controller, Post, Get, Body, Req, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
-import { AuthService, AuthResponse, AuthenticatedUserResponse } from './auth.service.js';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Req,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  AuthService,
+  AuthResponse,
+  AuthenticatedUserResponse,
+} from './auth.service.js';
 import { SignupDto } from './dto/signup.dto.js';
 import { SigninDto } from './dto/signin.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
@@ -24,7 +37,9 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
-  async getMe(@Req() req: AuthenticatedRequest): Promise<AuthenticatedUserResponse> {
+  async getMe(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<AuthenticatedUserResponse> {
     return this.authService.getCurrentUser(req.user);
   }
 }
