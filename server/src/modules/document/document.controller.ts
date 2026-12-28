@@ -12,11 +12,32 @@ import {
   Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface.js';
 import { DocumentService } from './document.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import type { AuthenticatedRequest } from '../auth/interface/authenticated-request.interface.js';
+
+const MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const PDF_UPLOAD_OPTIONS: MulterOptions = {
+  limits: {
+    fileSize: MAX_PDF_SIZE_BYTES,
+  },
+  fileFilter: (_req, file, callback) => {
+    const isPdf =
+      file.mimetype === 'application/pdf' ||
+      file.originalname.toLowerCase().endsWith('.pdf');
+
+    if (!isPdf) {
+      callback(new BadRequestException('Only PDF files are supported'), false);
+      return;
+    }
+
+    callback(null, true);
+  },
+};
 
 @Controller('documents')
 export class DocumentController {
@@ -40,7 +61,7 @@ export class DocumentController {
   @Post('upload')
   @Roles('customer')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', PDF_UPLOAD_OPTIONS))
   async upload(
     @UploadedFile() file: Express.Multer.File,
     @Req() req: AuthenticatedRequest,
@@ -48,8 +69,6 @@ export class DocumentController {
     if (!file) {
       throw new BadRequestException('PDF file is required');
     }
-
-    console.log(file);
 
     return this.documentService.processAndSaveDocument(
       file.originalname,
@@ -62,7 +81,7 @@ export class DocumentController {
   @Post('admin/upload')
   @Roles('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', PDF_UPLOAD_OPTIONS))
   async adminUpload(@UploadedFile() file: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('PDF file is required');
